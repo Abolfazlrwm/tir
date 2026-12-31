@@ -1,0 +1,79 @@
+<!doctype html>
+<!--
+  The social preview image of the repository (docs/social-preview.png, 1280x640):
+  "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --headless=new --hide-scrollbars
+      --window-size=1280,640 --screenshot=docs/social-preview.png scripts/social-preview.html
+  (or any Chromium: chrome --headless --window-size=1280,640 --screenshot=...)
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face {
+    font-family: "Vazirmatn";
+    src: url("../site/fonts/Vazirmatn.woff2") format("woff2");
+    font-weight: 100 900;
+  }
+  html, body { margin: 0; width: 1280px; height: 640px; overflow: hidden; }
+  body {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 36px;
+    padding: 0 48px 0 72px;
+    color: #c0caf5;
+    font-family: "Segoe UI", system-ui, sans-serif;
+    background:
+      radial-gradient(900px 500px at 8% 0%, rgba(122, 162, 247, 0.22), transparent 60%),
+      radial-gradient(700px 500px at 100% 100%, rgba(187, 154, 247, 0.18), transparent 60%),
+      #14151f;
+  }
+  .text { flex: 1; min-width: 0; }
+  .name {
+    font-family: "Cascadia Code", "Cascadia Mono", Consolas, monospace;
+    font-size: 132px;
+    font-weight: 700;
+    line-height: 1;
+    color: #ffffff;
+    letter-spacing: -3px;
+  }
+  .name .prompt { color: #9ece6a; }
+  .tagline { margin-top: 22px; font-size: 40px; font-weight: 700; color: #e6eaff; line-height: 1.15; }
+  .persian {
+    margin-top: 14px;
+    font-family: "Vazirmatn", Tahoma, sans-serif;
+    font-size: 34px;
+    font-weight: 600;
+    color: #bb9af7;
+    text-align: left;
+  }
+  .pills { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 30px; max-width: 600px; }
+  .pill {
+    padding: 7px 15px;
+    border: 1px solid rgba(122, 162, 247, 0.4);
+    border-radius: 999px;
+    background: rgba(122, 162, 247, 0.12);
+    color: #b4c8ff;
+    font-size: 19px;
+    font-weight: 600;
+  }
+  .url { margin-top: 34px; font-family: "Cascadia Mono", Consolas, monospace; font-size: 22px; color: #7a85b3; }
+  .shot { width: 500px; flex: none; filter: drop-shadow(0 24px 48px rgba(0, 0, 0, 0.6)); }
+</style>
+</head>
+<body>
+  <div class="text">
+    <div class="name"><span class="prompt">$</span> tir</div>
+    <div class="tagline">Iran's calendar<br>in your terminal</div>
+    <div class="persian" lang="fa" dir="rtl">تقویم ایران در ترمینال شما</div>
+    <div class="pills">
+      <span class="pill">Jalali · Gregorian · Hijri</span>
+      <span class="pill">Official holidays</span>
+      <span class="pill">Prayer times</span>
+      <span class="pill">Linux · macOS · Windows</span>
+    </div>
+    <div class="url">github.com/Abolfazlrwm/tir</div>
+  </div>
+  <img class="shot" src="../docs/today.svg" alt="">
+</body>
+</html>

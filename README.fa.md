@@ -5,11 +5,11 @@
 **تقویم ایران در ترمینال شما.**<br>
 تاریخ شمسی، میلادی و قمری، تعطیلات رسمی، تبدیل تاریخ و اوقات شرعی، با داده‌های [time.ir](https://www.time.ir).
 
-[English README](README.md) · [نصب](#نصب) · [دستورها](#دستورها) · [برای اسکریپت‌ها](#برای-اسکریپتها-و-نوار-وضعیت) · [تغییرات](CHANGELOG.md)
+[وب‌سایت](https://abolfazlrwm.github.io/tir/) · [English README](README.md) · [نصب](#نصب) · [دستورها](#دستورها) · [برای اسکریپت‌ها](#برای-اسکریپتها-و-نوار-وضعیت) · [تغییرات](CHANGELOG.md)
 
 </div>
 
-<p align="center"><img src="docs/today.svg" alt="خروجی tir" width="620"></p>
+<p align="center"><img src="docs/demo.gif" alt="tir در ترمینال" width="720"></p>
 
 <div dir="rtl">
 

@@ -13,10 +13,11 @@ powered by [time.ir](https://www.time.ir).
 ![Dependencies](https://img.shields.io/badge/dependencies-none-2ea44f)
 [![License](https://img.shields.io/badge/license-BSD--3--Clause-blue)](LICENSE)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
+[![Website](https://img.shields.io/badge/website-abolfazlrwm.github.io%2Ftir-7aa2f7)](https://abolfazlrwm.github.io/tir/)
 
-[**راهنمای فارسی**](README.fa.md) · [Install](#install) · [Usage](#usage) · [Scripting](#scripting-and-status-bars) · [How it works](#how-it-works) · [Changelog](CHANGELOG.md)
+[**Website**](https://abolfazlrwm.github.io/tir/) · [**راهنمای فارسی**](README.fa.md) · [Install](#install) · [Usage](#usage) · [Scripting](#scripting-and-status-bars) · [How it works](#how-it-works) · [Changelog](CHANGELOG.md)
 
-<img src="docs/today.svg" alt="tir: today's dates, the calendar of Dey 1405, the year progress and the next holiday" width="620">
+<img src="docs/demo.gif" alt="tir in a terminal: today's dates and calendar, the holidays, a month, a date conversion and prayer times" width="720">
 
 </div>
 
@@ -193,7 +194,8 @@ ruff check . && ruff format --check . && mypy
 python scripts/screenshots.py                      # redraws docs/*.svg
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Releases are built by GitHub Actions when a `v*` tag is pushed.
+See [CONTRIBUTING.md](CONTRIBUTING.md). Releases are built by GitHub Actions when a `v*` tag is pushed, and the
+[website](https://abolfazlrwm.github.io/tir/) (`site/`) is published to GitHub Pages on every change.
 
 ## Credits and license
 
