@@ -1,4 +1,4 @@
-"""Keeps today's data from time.ir, so the site is visited at most once a day."""
+"""Keeps the data of time.ir for the day, so each page is downloaded at most once a day."""
 
 from __future__ import annotations
 
@@ -7,12 +7,9 @@ import json
 import os
 import sys
 from pathlib import Path
-from typing import Optional
+from typing import Any
 
-from .model import Snapshot
-
-CACHE_FORMAT = 2
-FILE_NAME = "today.json"
+CACHE_FORMAT = 3
 
 
 def cache_dir() -> Path:
@@ -29,25 +26,26 @@ def cache_dir() -> Path:
     return Path(base) / "tir"
 
 
-def cache_file() -> Path:
-    return cache_dir() / FILE_NAME
+def cache_file(name: str) -> Path:
+    return cache_dir() / (name + ".json")
 
 
-def load(today: datetime.date) -> Optional[Snapshot]:
-    """Returns the data saved today, or None when there is none or it is unreadable."""
+def load(name: str, today: datetime.date) -> dict[str, Any] | None:
+    """Returns the data saved today under ``name``, or None."""
     try:
-        data = json.loads(cache_file().read_text(encoding="utf-8"))
+        data = json.loads(cache_file(name).read_text(encoding="utf-8"))
         if data.get("format") != CACHE_FORMAT or data.get("date") != today.isoformat():
             return None
-        return Snapshot.from_dict(data["snapshot"])
+        value = data["data"]
+        return value if isinstance(value, dict) else None
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return None
 
 
-def save(snapshot: Snapshot, today: datetime.date) -> None:
+def save(name: str, value: dict[str, Any], today: datetime.date) -> None:
     """Saves the data; failing to write the cache never stops the program."""
-    payload = {"format": CACHE_FORMAT, "date": today.isoformat(), "snapshot": snapshot.to_dict()}
-    target = cache_file()
+    payload = {"format": CACHE_FORMAT, "date": today.isoformat(), "data": value}
+    target = cache_file(name)
     temporary = target.with_name(target.name + ".tmp")
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -58,7 +56,9 @@ def save(snapshot: Snapshot, today: datetime.date) -> None:
 
 
 def clear() -> None:
+    """Removes every file of the cache."""
     try:
-        cache_file().unlink()
+        for path in cache_dir().glob("*.json"):
+            path.unlink()
     except OSError:
         pass

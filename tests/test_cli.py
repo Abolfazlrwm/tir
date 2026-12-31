@@ -1,107 +1,171 @@
 import contextlib
 import datetime
 import io
+import json
 import os
 import tempfile
 import unittest
 from unittest import mock
 
-from tir import cache, cli, jalali, timeir
-from tir.model import Quote
+import helpers
+from tir import cli, notify, style, timeir
 
-TODAY = datetime.date(2026, 12, 31)
+NOW = datetime.datetime(2026, 12, 31, 16, 8, 32)
 
 
-class TemporaryCacheMixin:
+class CliTest(unittest.TestCase):
+    """Runs the command with the pages of helpers instead of time.ir."""
+
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
-        self.environment = mock.patch.dict(os.environ, {"TIR_CACHE_DIR": self.directory.name})
-        self.environment.start()
+        self.addCleanup(self.directory.cleanup)
+        patches = [
+            mock.patch.dict(os.environ, {"TIR_CACHE_DIR": self.directory.name}),
+            mock.patch.object(timeir, "fetch_snapshot", side_effect=lambda: timeir.parse_homepage(helpers.home_page())),
+            mock.patch.object(timeir, "fetch_year", side_effect=lambda: timeir.parse_year_page(helpers.year_page())),
+            mock.patch.object(
+                timeir, "fetch_prayer_times", side_effect=lambda: timeir.parse_prayer_page(helpers.prayer_page())
+            ),
+            mock.patch.object(notify, "notify"),
+        ]
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+        for name in ("NO_COLOR", "FORCE_COLOR"):
+            os.environ.pop(name, None)
 
-    def tearDown(self):
-        self.environment.stop()
-        self.directory.cleanup()
-
-
-class CacheTest(TemporaryCacheMixin, unittest.TestCase):
-    def test_round_trip(self):
-        snapshot = jalali.offline_snapshot(TODAY)
-        snapshot = type(snapshot)(**dict(snapshot.__dict__, quote=Quote("متن", "نویسنده")))
-        cache.save(snapshot, TODAY)
-        self.assertEqual(cache.load(TODAY), snapshot)
-        self.assertIsNone(cache.load(TODAY + datetime.timedelta(days=1)))
-
-    def test_broken_file(self):
-        cache.cache_file().parent.mkdir(parents=True, exist_ok=True)
-        cache.cache_file().write_text("{not json", encoding="utf-8")
-        self.assertIsNone(cache.load(TODAY))
-
-
-class LoadSnapshotTest(TemporaryCacheMixin, unittest.TestCase):
-    def test_downloads_once_a_day(self):
-        online = jalali.offline_snapshot(TODAY)
-        online = type(online)(**dict(online.__dict__, source="time.ir"))
-        with mock.patch.object(timeir, "fetch_snapshot", return_value=online) as fetch:
-            self.assertEqual(cli.load_snapshot(TODAY), (online, None))
-            self.assertEqual(cli.load_snapshot(TODAY), (online, None))
-            self.assertEqual(fetch.call_count, 1)
-            cli.load_snapshot(TODAY, refresh=True)
-            self.assertEqual(fetch.call_count, 2)
-
-    def test_falls_back_to_offline(self):
-        for error in (timeir.TimeIrUnavailable("no network"), timeir.TimeIrFormatError("new design")):
-            with mock.patch.object(timeir, "fetch_snapshot", side_effect=error):
-                snapshot, warning = cli.load_snapshot(TODAY)
-            self.assertEqual(snapshot.source, "offline")
-            self.assertIn(str(error), warning)
-            self.assertIsNone(cache.load(TODAY))
-
-    def test_offline_never_downloads(self):
-        with mock.patch.object(timeir, "fetch_snapshot") as fetch:
-            snapshot, warning = cli.load_snapshot(TODAY, offline=True)
-        fetch.assert_not_called()
-        self.assertEqual(snapshot.source, "offline")
-        self.assertIsNone(warning)
-
-
-class MainTest(TemporaryCacheMixin, unittest.TestCase):
-    def run_main(self, *arguments):
-        output = io.StringIO()
-        errors = io.StringIO()
+    def run_tir(self, *arguments):
+        output, errors = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
-            status = cli.main(list(arguments))
+            status = cli.main(list(arguments), now=NOW)
         return status, output.getvalue(), errors.getvalue()
 
-    def test_offline_run(self):
-        status, output, errors = self.run_main("-o", "-q", "-H", "-C")
+    def test_today(self):
+        status, output, errors = self.run_tir("-C")
         self.assertEqual(status, 0, errors)
-        self.assertIn("Emruz:", output)
-        self.assertIn("Shanbe", output)
-        self.assertNotIn("\033[", output)
+        self.assertIn("Emruz:  5-Shanbeh  10      Dey(10) 1405  Zemestan", output)
+        self.assertIn("Qamari: 5-Shanbeh  21    Rajab(07) 1448", output)
+        self.assertIn("[10]", output)
+        self.assertIn("Nowruz 1406 in 80 days", output)
+        self.assertIn("Next holiday: 4-Shanbeh 16 Dey", output)
+        self.assertTrue(output.rstrip().endswith("Powered by https://www.time.ir"))
+        self.assertEqual(notify.notify.call_count, 2)  # the quote, and Friday tomorrow
 
-    def test_about(self):
-        status, output, _ = self.run_main("-a")
+    def test_today_without_parts(self):
+        _, output, _ = self.run_tir("-C", "-q", "-H", "-s", "-g", "-l", "-t", "-c", "-i")
+        self.assertEqual(output, "")
+        notify.notify.assert_not_called()
+
+    def test_styles(self):
+        for style_name, expected in (("classic", "| Shanbe ||  Yek   |"), ("compact", " Sh Ye Do Se Ch Pa Jo")):
+            _, output, _ = self.run_tir("-C", "-q", "-H", "--style", style_name)
+            self.assertIn(expected, output)
+
+    def test_json_and_format(self):
+        _, output, _ = self.run_tir("--json")
+        data = json.loads(output)
+        self.assertEqual(data["jalali"]["date"], "1405/10/10")
+        self.assertEqual(data["next_holiday"]["name"], "Mab'ath")
+        notify.notify.assert_not_called()
+        _, output, _ = self.run_tir("-f", "{weekday_fa} {jd} {jmonth_fa}", "-p")
+        self.assertEqual(output, "پنج‌شنبه ۱۰ دی\n")
+        status, _, errors = self.run_tir("-f", "{nope}")
+        self.assertEqual(status, 2)
+        self.assertIn("unknown field", errors)
+
+    def test_cal(self):
+        _, output, _ = self.run_tir("cal", "-C", "--ascii")
+        self.assertIn("Dey 1405 | December 2026 - January 2027", output)
+        _, output, _ = self.run_tir("-C", "cal", "bahman", "-e")
+        self.assertIn("Bahman 1405", output)
+        self.assertIn("No events in this month.", output)
+        _, output, _ = self.run_tir("cal", "1", "1406", "-C")
+        self.assertIn("Farvardin 1406", output)
+        self.assertIn("Offline calendar", output)
+        for arguments, message in ((("cal", "13"), "between 1 and 12"), (("cal", "bah", "99"), "between 1210")):
+            status, _, errors = self.run_tir(*arguments)
+            self.assertEqual(status, 2)
+            self.assertIn(message, errors)
+
+    def test_year_and_holidays(self):
+        _, output, _ = self.run_tir("year", "-C")
+        self.assertIn("1405  |  365 days  |  5 official holidays", output)
+        _, output, _ = self.run_tir("holidays", "-C")
+        self.assertIn("Official holidays of 1405", output)
+        self.assertIn("Mab'ath", output)
+        _, output, _ = self.run_tir("holidays", "--fa", "-C")
+        self.assertIn("مبعث رسول اکرم (ص)", output)
+
+    def test_convert(self):
+        _, output, _ = self.run_tir("convert", "1405/12/29", "-C")
+        self.assertIn("Saturday 20 March 2027", output)
+        self.assertIn("11 Shavval 1448", output)
+        status, _, errors = self.run_tir("convert", "someday")
+        self.assertEqual(status, 2)
+        self.assertIn("is not a date", errors)
+
+    def test_azan(self):
+        _, output, _ = self.run_tir("azan", "-C")
+        self.assertIn("Official times of time.ir.", output)
+        self.assertIn("05:43", output)
+        _, output, _ = self.run_tir("azan", "tabriz", "-C")
+        self.assertIn("Computed locally", output)
+        _, output, _ = self.run_tir("azan", "-d", "tomorrow", "-C")
+        self.assertIn("Computed locally", output)  # time.ir has today only
+        status, _, errors = self.run_tir("azan", "atlantis")
+        self.assertEqual((status, "unknown city" in errors), (2, True))
+        _, output, _ = self.run_tir("azan", "--list", "-C")
+        self.assertIn("Shiraz", output)
+
+    def test_offline(self):
+        _, output, errors = self.run_tir("-o", "-C", "-q", "-H")
+        self.assertIn("Offline calendar", output)
+        self.assertEqual(errors, "")
+        timeir.fetch_snapshot.assert_not_called()
+
+    def test_unreachable(self):
+        with (
+            mock.patch.object(timeir, "fetch_snapshot", side_effect=timeir.TimeIrUnavailable("down")),
+            mock.patch.object(timeir, "fetch_year", side_effect=timeir.TimeIrUnavailable("down")),
+        ):
+            status, output, errors = self.run_tir("-C", "-q", "-H")
         self.assertEqual(status, 0)
-        self.assertIn("Pouriya Jahanbakhsh", output)
+        self.assertIn("Offline calendar", output)
+        self.assertEqual(errors.count("not reachable"), 1)
 
     def test_notification_failure_is_a_warning(self):
-        with mock.patch.object(cli.notify, "notify", side_effect=cli.notify.NotificationError("no notifier")):
-            with mock.patch.object(cli.notify, "holiday_notification", return_value=("time.ir", "text")):
-                status, output, errors = self.run_main("-o", "-C")
+        notify.notify.side_effect = notify.NotificationError("no notifier")
+        status, _, errors = self.run_tir("-C")
         self.assertEqual(status, 0)
         self.assertIn("Notification skipped: no notifier", errors)
 
-    def test_no_color_environment(self):
+    def test_about(self):
+        status, output, _ = self.run_tir("-a")
+        self.assertEqual(status, 0)
+        self.assertIn("Pouriya Jahanbakhsh", output)
+
+
+class ColorsTest(unittest.TestCase):
+    def test_environment(self):
         with mock.patch.dict(os.environ, {"NO_COLOR": "1", "FORCE_COLOR": "1"}):
-            self.assertFalse(cli.use_colors(True))
+            self.assertFalse(style.use_colors(True))
         with mock.patch.dict(os.environ, {"FORCE_COLOR": "1"}):
             os.environ.pop("NO_COLOR", None)
-            self.assertTrue(cli.use_colors(True, io.StringIO()))
-            self.assertFalse(cli.use_colors(False))
-        with mock.patch.dict(os.environ, {}, clear=False):
+            self.assertTrue(style.use_colors(True, io.StringIO()))
+            self.assertFalse(style.use_colors(False))
+        with mock.patch.dict(os.environ, {}):
             os.environ.pop("NO_COLOR", None)
             os.environ.pop("FORCE_COLOR", None)
-            self.assertFalse(cli.use_colors(True, io.StringIO()))  # not a terminal
+            self.assertFalse(style.use_colors(True, io.StringIO()))  # not a terminal
+
+    def test_unicode(self):
+        utf8 = io.TextIOWrapper(io.BytesIO(), encoding="utf-8")
+        latin = io.TextIOWrapper(io.BytesIO(), encoding="cp1252")
+        self.assertTrue(style.supports_unicode(utf8))
+        self.assertFalse(style.supports_unicode(latin))
+        self.assertFalse(style.painter(False, True, latin).unicode)
+        self.assertTrue(style.painter(False, True, utf8).unicode)
+        self.assertFalse(style.painter(False, False, utf8).unicode)
 
 
 if __name__ == "__main__":

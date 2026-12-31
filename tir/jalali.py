@@ -1,19 +1,18 @@
-"""Offline Jalali (Solar Hijri) calendar.
+"""The Jalali (Solar Hijri) calendar, computed locally.
 
 Iran's official calendar is astronomical. From 1210 to 1633 (1831 to 2255 CE) it agrees
 with the arithmetic 33-year cycle used here, in which a year is a leap year when its
 remainder divided by 33 is 1, 5, 9, 13, 17, 22, 26 or 30.
 
-The offline calendar has no Hijri (lunar) dates and no lunar holidays: those depend on
-official moon sightings. It marks Fridays and the fixed solar holidays only.
+Calendars computed here have no Hijri (lunar) dates and no lunar holidays: those depend on
+official moon sightings. They mark Fridays and the fixed solar holidays only.
 """
 
 from __future__ import annotations
 
 import datetime
-from typing import Dict, List, Optional, Tuple
 
-from .model import CalendarDay, DateInfo, Event, Snapshot, saturday_based_weekday
+from .model import CalendarDay, DateInfo, Event, MonthCalendar, Snapshot, YearCalendar, saturday_based_weekday
 
 MIN_YEAR = 1210
 MAX_YEAR = 1633
@@ -25,7 +24,7 @@ _REFERENCE_YEAR = 1404
 _REFERENCE_NOWRUZ = datetime.date(2025, 3, 21).toordinal()  # 1 Farvardin 1404
 
 # Official holidays that always fall on the same Jalali day.
-FIXED_HOLIDAYS: Dict[Tuple[int, int], str] = {
+FIXED_HOLIDAYS: dict[tuple[int, int], str] = {
     (1, 1): "عید نوروز",
     (1, 2): "عید نوروز",
     (1, 3): "عید نوروز",
@@ -41,11 +40,7 @@ FIXED_HOLIDAYS: Dict[Tuple[int, int], str] = {
 
 def _check_year(year: int) -> None:
     if not MIN_YEAR <= year <= MAX_YEAR:
-        raise ValueError(
-            "Jalali year {} is outside the supported range {}-{}".format(
-                year, MIN_YEAR, MAX_YEAR
-            )
-        )
+        raise ValueError(f"Jalali year {year} is outside the supported range {MIN_YEAR}-{MAX_YEAR}")
 
 
 def is_leap(year: int) -> bool:
@@ -54,15 +49,26 @@ def is_leap(year: int) -> bool:
     return year % 33 in _LEAP_REMAINDERS
 
 
+def year_length(year: int) -> int:
+    return 366 if is_leap(year) else 365
+
+
 def month_length(year: int, month: int) -> int:
     _check_year(year)
     if not 1 <= month <= 12:
-        raise ValueError("Jalali month must be 1-12, not {}".format(month))
+        raise ValueError(f"Jalali month must be 1-12, not {month}")
     if month <= 6:
         return 31
     if month <= 11:
         return 30
     return 30 if is_leap(year) else 29
+
+
+def day_of_year(month: int, day: int) -> int:
+    """1 for 1 Farvardin up to 365 or 366 for the last day of Esfand."""
+    if month <= 7:
+        return (month - 1) * 31 + day
+    return 186 + (month - 7) * 30 + day
 
 
 def _leap_years_before(year: int) -> int:
@@ -79,36 +85,44 @@ def _nowruz_ordinal(year: int) -> int:
     return _NOWRUZ_OFFSET + 365 * year + _leap_years_before(year)
 
 
+def nowruz(year: int) -> datetime.date:
+    """The Gregorian date of 1 Farvardin of the Jalali year."""
+    _check_year(year)
+    return datetime.date.fromordinal(_nowruz_ordinal(year))
+
+
 def to_gregorian(year: int, month: int, day: int) -> datetime.date:
     """Converts a Jalali date to a Gregorian ``datetime.date``."""
     if not 1 <= day <= month_length(year, month):
-        raise ValueError("invalid Jalali date {}/{}/{}".format(year, month, day))
-    if month <= 7:
-        days_before_month = (month - 1) * 31
-    else:
-        days_before_month = 186 + (month - 7) * 30
-    return datetime.date.fromordinal(_nowruz_ordinal(year) + days_before_month + day - 1)
+        raise ValueError(f"invalid Jalali date {year}/{month}/{day}")
+    return datetime.date.fromordinal(_nowruz_ordinal(year) + day_of_year(month, day) - 1)
 
 
-def from_gregorian(date: datetime.date) -> Tuple[int, int, int]:
+def from_gregorian(date: datetime.date) -> tuple[int, int, int]:
     """Converts a Gregorian date to a Jalali ``(year, month, day)``."""
     year = date.year - 621
-    nowruz = _nowruz_ordinal(year)
-    if date.toordinal() < nowruz:
+    first_day = _nowruz_ordinal(year)
+    if date.toordinal() < first_day:
         year -= 1
-        nowruz = _nowruz_ordinal(year)
+        first_day = _nowruz_ordinal(year)
     _check_year(year)
-    day_of_year = date.toordinal() - nowruz  # 0 on 1 Farvardin
-    if day_of_year < 186:
-        month_index, day_index = divmod(day_of_year, 31)
+    index = date.toordinal() - first_day  # 0 on 1 Farvardin
+    if index < 186:
+        month_index, day_index = divmod(index, 31)
     else:
-        month_index, day_index = divmod(day_of_year - 186, 30)
+        month_index, day_index = divmod(index - 186, 30)
         month_index += 6
     return year, month_index + 1, day_index + 1
 
 
-def _month_pairs(dates: List[datetime.date]) -> List[List[int]]:
-    pairs: List[List[int]] = []
+def date_info(date: datetime.date) -> DateInfo:
+    """The Jalali date of a Gregorian date, with its week day."""
+    year, month, day = from_gregorian(date)
+    return DateInfo(year, month, day, saturday_based_weekday(date))
+
+
+def _month_pairs(dates: list[datetime.date]) -> list[list[int]]:
+    pairs: list[list[int]] = []
     for date in dates:
         pair = [date.month, date.year]
         if pair not in pairs:
@@ -116,12 +130,8 @@ def _month_pairs(dates: List[datetime.date]) -> List[List[int]]:
     return pairs
 
 
-def offline_snapshot(today: Optional[datetime.date] = None) -> Snapshot:
-    """Builds today's dates and this month's calendar without any network access."""
-    today = today or datetime.date.today()
-    year, month, day = from_gregorian(today)
-    weekday = saturday_based_weekday(today)
-
+def month_calendar(year: int, month: int, today: datetime.date | None = None) -> MonthCalendar:
+    """A Jalali month as whole weeks, with Fridays and the fixed solar holidays marked."""
     first_day = to_gregorian(year, month, 1)
     last_day = to_gregorian(year, month, month_length(year, month))
     grid_start = first_day - datetime.timedelta(days=saturday_based_weekday(first_day))
@@ -149,14 +159,33 @@ def offline_snapshot(today: Optional[datetime.date] = None) -> Snapshot:
         for (event_month, event_day), title in sorted(FIXED_HOLIDAYS.items())
         if event_month == month
     ]
-    month_dates = [first_day, last_day]
-    return Snapshot(
-        source="offline",
-        solar=DateInfo(year, month, day, weekday),
-        gregorian=DateInfo(today.year, today.month, today.day, weekday),
-        hijri=None,
+    return MonthCalendar(
+        year=year,
+        month=month,
         days=days,
         events=events,
+        months={"solar": [[month, year]], "gregorian": _month_pairs([first_day, last_day])},
+        source="offline",
+    )
+
+
+def year_calendar(year: int, today: datetime.date | None = None) -> YearCalendar:
+    return YearCalendar(
+        year=year,
+        months=[month_calendar(year, month, today) for month in range(1, 13)],
+        source="offline",
+    )
+
+
+def offline_snapshot(today: datetime.date | None = None) -> Snapshot:
+    """Today's dates and this month's calendar, without any network access."""
+    today = today or datetime.date.today()
+    solar = date_info(today)
+    return Snapshot(
+        source="offline",
+        solar=solar,
+        gregorian=DateInfo(today.year, today.month, today.day, solar.weekday),
+        hijri=None,
+        calendar=month_calendar(solar.year, solar.month, today),
         quote=None,
-        months={"solar": [[month, year]], "gregorian": _month_pairs(month_dates)},
     )

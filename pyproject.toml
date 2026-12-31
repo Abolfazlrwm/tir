@@ -5,9 +5,9 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "tir"
 dynamic = ["version"]
-description = "Today's Jalali, Gregorian and Hijri dates and this month's calendar in your terminal, powered by time.ir"
+description = "Iran's calendar in your terminal: Jalali, Gregorian and Hijri dates, holidays, date conversion and prayer times, powered by time.ir"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 license = "BSD-3-Clause"
 license-files = ["LICENSE"]
 authors = [
@@ -17,20 +17,33 @@ authors = [
 maintainers = [
     { name = "Abolfazl Ranjbaran" },
 ]
-keywords = ["calendar", "jalali", "shamsi", "persian", "iran", "time.ir", "terminal", "cli"]
+keywords = [
+    "calendar", "jalali", "shamsi", "persian", "iran", "hijri", "holidays",
+    "prayer-times", "time.ir", "terminal", "cli",
+]
 classifiers = [
+    "Development Status :: 5 - Production/Stable",
     "Environment :: Console",
     "Intended Audience :: End Users/Desktop",
+    "Intended Audience :: Developers",
+    "Natural Language :: English",
     "Natural Language :: Persian",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
     "Topic :: Utilities",
+    "Typing :: Typed",
 ]
 dependencies = []
 
+[project.optional-dependencies]
+dev = ["ruff>=0.6", "mypy>=1.11", "coverage>=7.5"]
+
 [project.urls]
 Homepage = "https://github.com/Abolfazlrwm/tir"
+Documentation = "https://github.com/Abolfazlrwm/tir#readme"
 Issues = "https://github.com/Abolfazlrwm/tir/issues"
+Changelog = "https://github.com/Abolfazlrwm/tir/blob/main/CHANGELOG.md"
 "Original project" = "https://github.com/pouriya/tir"
 
 [project.scripts]
@@ -39,5 +52,43 @@ tir = "tir.cli:main"
 [tool.setuptools]
 packages = ["tir"]
 
+[tool.setuptools.package-data]
+tir = ["py.typed"]
+
 [tool.setuptools.dynamic]
 version = { attr = "tir.__version__" }
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "C4", "RUF"]
+ignore = [
+    "RUF001", "RUF002", "RUF003",  # Persian text is not ambiguous
+    "SIM108",  # if/else blocks are clearer than long conditional expressions here
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["tir", "helpers"]
+
+[tool.mypy]
+python_version = "3.10"
+files = ["tir"]
+strict = true
+warn_unreachable = true
+
+[tool.coverage.run]
+source = ["tir"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+fail_under = 85
+exclude_also = [
+    "if __name__ == .__main__.:",
+]
