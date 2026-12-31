@@ -1,0 +1,48 @@
+name: Bug report / گزارش ایراد
+description: Something does not work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report it! You can write in English or Persian.
+        ممنون که گزارش می‌دهید! می‌توانید فارسی یا انگلیسی بنویسید.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you run, what did you see, and what did you expect to see?
+      placeholder: "`tir cal 11` showed ... but time.ir shows ..."
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: The output or the error message. Run tir with `-C` to leave out the colors.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: tir version
+      description: The output of `tir --version`.
+      placeholder: tir 26.12.31
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: Operating system
+      options:
+        - Linux
+        - macOS
+        - Windows
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: python
+    attributes:
+      label: Python version
+      description: The output of `python --version`.
+      placeholder: Python 3.13.1

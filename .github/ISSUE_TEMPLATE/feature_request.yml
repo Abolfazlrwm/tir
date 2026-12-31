@@ -1,0 +1,17 @@
+name: Feature request / پیشنهاد
+description: An idea to make tir better.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like tir to do?
+      description: Describe the feature and how you would use it. English or Persian is fine.
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Example
+      description: The command you would run and what it would print, if you can.
+      render: text
