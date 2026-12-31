@@ -1,8 +1,12 @@
-from __future__ import absolute_import
+"""tir: the Iranian calendar of https://www.time.ir in your terminal."""
 
-__version__     = "20.07.26"
-__description__ = "have time.ir in terminal"
-__author__      = "Pouriya Jahanbakhsh"
-__email__       = "pouriya.jahanbakhsh@gmail.com"
+__version__ = "26.12.31"
+__description__ = (
+    "Today's Jalali, Gregorian and Hijri dates and this month's calendar "
+    "in your terminal, powered by time.ir"
+)
+__url__ = "https://github.com/Abolfazlrwm/tir"
+__issues_url__ = __url__ + "/issues"
+__original_url__ = "https://github.com/pouriya/tir"
 
-from .tir import *
+__all__ = ["__version__", "__description__", "__url__"]

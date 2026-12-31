@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tir"
+dynamic = ["version"]
+description = "Today's Jalali, Gregorian and Hijri dates and this month's calendar in your terminal, powered by time.ir"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "BSD-3-Clause"
+license-files = ["LICENSE"]
+authors = [
+    { name = "Pouriya Jahanbakhsh" },
+    { name = "Abolfazl Ranjbaran" },
+]
+maintainers = [
+    { name = "Abolfazl Ranjbaran" },
+]
+keywords = ["calendar", "jalali", "shamsi", "persian", "iran", "time.ir", "terminal", "cli"]
+classifiers = [
+    "Environment :: Console",
+    "Intended Audience :: End Users/Desktop",
+    "Natural Language :: Persian",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Topic :: Utilities",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/Abolfazlrwm/tir"
+Issues = "https://github.com/Abolfazlrwm/tir/issues"
+"Original project" = "https://github.com/pouriya/tir"
+
+[project.scripts]
+tir = "tir.cli:main"
+
+[tool.setuptools]
+packages = ["tir"]
+
+[tool.setuptools.dynamic]
+version = { attr = "tir.__version__" }
