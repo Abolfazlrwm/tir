@@ -1,30 +1,68 @@
-Before making a big change, please [open an issue](https://github.com/Abolfazlrwm/tir/issues) about
-it, so we can talk about it first.
+# Contributing
 
-#### Where things are
-* `tir/timeir.py`: downloads the home page of time.ir and reads the data embedded in it
-* `tir/jalali.py`: the offline Jalali calendar
-* `tir/render.py`: what is printed in the terminal; `THEME` holds the colors
-* `tir/notify.py`: desktop notifications
-* `tir/cache.py`: the daily cache
-* `tir/cli.py`: the command-line options
+Thank you for helping! Issues and pull requests are welcome, in English or Persian. For a big
+change, please [open an issue](https://github.com/Abolfazlrwm/tir/issues) first so we can talk
+about it.
 
-#### Just changing the theme
-Edit the ANSI escape codes of `THEME` in `tir/render.py`.
+## Set up
 
-#### When time.ir changes
-Save its page and look for the keys that `tir/timeir.py` reads (`currentDateTime`,
-`defaultCalendar`, `brainyQuote`):
 ```sh
-python -c "from tir import timeir; open('page.html', 'w', encoding='utf-8').write(timeir.fetch_homepage())"
-```
-Then update the parser and `tests/test_timeir.py`.
-
-#### Tests
-```sh
-python -m unittest discover -s tests -v
+git clone https://github.com/Abolfazlrwm/tir && cd tir
+python -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activate
+python -m pip install -e ".[dev]"
 ```
 
-#### When you are ready to commit
-Commit messages in the style of [pcommit](https://github.com/pouriya-jahanbakhsh/pcommit)
-(`feat: ...`, `fix: ...`, `doc: ...`) keep the changelog clean. If you don't like it, it's ok.
+## Check your change
+
+```sh
+python -m unittest discover -s tests -v    # or: coverage run -m unittest discover -s tests && coverage report
+ruff check . && ruff format --check .
+mypy
+```
+
+The tests never use the network: `tests/helpers.py` builds pages shaped like the pages of time.ir.
+GitHub Actions runs all of this on Linux, macOS and Windows for every pull request.
+
+## Where things are
+
+| File | What it does |
+| --- | --- |
+| `tir/cli.py` | the command line: options and commands |
+| `tir/data.py` | where data comes from: the cache, time.ir or the offline calendar |
+| `tir/timeir.py` | downloads the pages of time.ir and reads the JSON embedded in them |
+| `tir/jalali.py` | the offline Jalali calendar |
+| `tir/holidays.py` | official holidays, their English names and the next holiday |
+| `tir/prayer.py` | prayer times and the cities |
+| `tir/render.py` | everything that is printed |
+| `tir/style.py` | colors (`THEME`), box-drawing characters and terminal support |
+| `tir/formatting.py` | `--json`, `--format` and reading dates |
+| `tir/notify.py` | desktop notifications |
+| `tir/cache.py` | the cache of the day |
+
+## When time.ir changes
+
+tir reads the keys `currentDateTime`, `defaultCalendar` and `brainyQuote` of the home page,
+`defaultYearlyCalendar` of `/event-year` and `defaultEphemeris` of `/prayer-time`. Save a page
+and look for them:
+
+```sh
+python -c "from tir import timeir; open('page.html', 'w', encoding='utf-8').write(timeir.fetch_page('event-year'))"
+```
+
+Then update `tir/timeir.py` and `tests/helpers.py`.
+
+## Screenshots
+
+`python scripts/screenshots.py` runs tir and redraws the images of `docs/` from its real output.
+
+## Releases
+
+1. Set the version (`YY.MM.DD`) in `tir/__init__.py`.
+2. Move the notes from "Unreleased" to the new version in `CHANGELOG.md`.
+3. Commit, then `git tag vYY.MM.DD && git push --follow-tags`. GitHub Actions builds the package
+   and publishes the release with the notes of the changelog.
+
+## Commit messages
+
+Short messages in the style of [pcommit](https://github.com/pouriya-jahanbakhsh/pcommit), such as
+`feat: ...`, `fix: ...`, `doc: ...`, `test: ...`, `ci: ...`, keep the history easy to read.

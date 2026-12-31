@@ -1,44 +1,77 @@
-### 26.12.31
-* **Feature(s):**
+# Changelog
 
-    * works with the new time.ir website: the data is read from the JSON embedded in the page instead of HTML class names  
-    * runs on Windows and macOS too (colors, desktop notifications, cache folder)  
-    * shows the Hijri (Qamari) date (`-l` hides it), the months above the calendar and today's events (`-e`)  
-    * shows a locally computed Jalali calendar when time.ir cannot be reached; `-o` asks for it  
-    * the holiday notification names the occasion of the holiday  
-    * `-V`/`--version`  
+All notable changes to this project are written here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions are dates (`YY.MM.DD`), as in
+the original tir.
 
-* **Fix(es):**
+## [Unreleased]
 
-    * crash when `~/.cache` did not exist  
-    * spring was shown in red instead of green  
-    * normal days were invisible on terminals with a light background  
-    * no colors when the output is not a terminal, and `NO_COLOR` is respected  
+## [26.12.31] - 2026-12-31
 
-* **Refactor(s):**
+A new tir for the new time.ir, with many new features.
 
-    * no third-party dependencies (`requests` and `lxml` are no longer needed)  
-    * packaged with `pyproject.toml`: pip and pipx install a `tir` command; `python -m tir` also works  
-    * `setup.py`, `Makefile` and `bin/crawler.py` are replaced by the `tir` package  
-    * unit tests and GitHub Actions on Linux, macOS and Windows  
+### Added
 
-### 20.07.26
-* **Fix(es):**
+- Commands: `tir cal` (any month), `tir year` (the twelve months), `tir holidays` (official
+  holidays with a countdown), `tir convert` (Jalali and Gregorian dates, both ways) and
+  `tir azan` (prayer times of the 31 province capitals).
+- A modern calendar drawn with Unicode boxes, with the Jalali, Hijri and Gregorian day of each
+  day; `--style classic` keeps the look of the original tir and `--style compact` is small.
+  Without Unicode support the calendar is drawn with ASCII characters (`--ascii` forces it).
+- The year progress, a countdown to Nowruz and the next official holiday in the default view
+  (`-i` hides them), and the Hijri date line (`-l` hides it).
+- The official Hijri date of every day of the current year, from the yearly calendar of time.ir.
+- English names for the official holidays, and their Persian titles with `--fa`.
+- `--json`, `--format` and `--persian-digits` for scripts and status bars.
+- Today's events (`-e`) and the events of a month (`tir cal -e`).
+- Windows and macOS support: colors, desktop notifications and the cache folder.
+- An offline Jalali calendar, used when time.ir cannot be reached (`-o` asks for it).
+- A small Python API: `tir.from_gregorian`, `tir.to_gregorian`, `tir.is_leap`, `tir.nowruz`.
+- Type hints, about a hundred unit tests, and GitHub Actions for tests on Linux, macOS and
+  Windows, linting, type checking and releases.
 
-    * detect new 'Mordad' month name in response  
+### Changed
 
-### 19.10.07
-* **Feature(s):**
+- tir reads the JSON embedded in the pages of time.ir, which was rebuilt with Next.js, instead
+  of their HTML class names. The quote of the day is cleaned of HTML.
+- tir is installed with pip or pipx as a `tir` command, needs Python 3.10 or newer, and has no
+  dependencies: `requests` and `lxml` are no longer needed.
+- The cache keeps the data of each page for the day, in the cache folder of each system.
 
-    * keep today's page of time.ir in a cache; `-u` updates it  
+### Fixed
 
-### 19.5.12
-* **Fix(es):**
+- A crash when `~/.cache` did not exist.
+- Spring was shown in red instead of green.
+- Normal days were invisible on terminals with a light background.
 
-    * get rid of 'topWrapper' tag  
+### Removed
 
-* **Refactor(s):**
+- `setup.py`, `Makefile` and `bin/crawler.py`.
 
-    * month name format  
+## [20.07.26] - 2020-07-26
 
-Generated at 2019-05-13 00:01
+### Fixed
+
+- Detect the new name of Mordad in the page of time.ir.
+
+## [19.10.07] - 2019-10-07
+
+### Added
+
+- Keep today's page of time.ir in a cache; `-u` updates it.
+
+## [19.5.12] - 2019-05-12
+
+### Fixed
+
+- Get rid of the 'topWrapper' tag.
+
+### Changed
+
+- The format of the month names.
+
+[Unreleased]: https://github.com/Abolfazlrwm/tir/compare/v26.12.31...HEAD
+[26.12.31]: https://github.com/Abolfazlrwm/tir/compare/20.07.26...v26.12.31
+[20.07.26]: https://github.com/Abolfazlrwm/tir/compare/19.10.07...20.07.26
+[19.10.07]: https://github.com/Abolfazlrwm/tir/compare/19.5.12...19.10.07
+[19.5.12]: https://github.com/Abolfazlrwm/tir/releases/tag/19.5.12

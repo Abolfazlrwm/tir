@@ -1,158 +1,204 @@
-# `tir`
-Have [**time.ir**](https://www.time.ir) in your terminal: today's Jalali (solar), Gregorian and
-Hijri (lunar) dates, this month's calendar with its holidays, today's events, and the quote of
-the day as a desktop notification.
+<div align="center">
 
-[![tests](https://github.com/Abolfazlrwm/tir/actions/workflows/tests.yml/badge.svg)](https://github.com/Abolfazlrwm/tir/actions/workflows/tests.yml)
+# tir
 
-> Based on [pouriya/tir](https://github.com/pouriya/tir) by Pouriya Jahanbakhsh, which stopped
-> working when time.ir was redesigned. This version reads the new time.ir, runs on **Linux, macOS
-> and Windows**, needs no third-party packages, and shows a locally computed calendar when
-> time.ir cannot be reached.
+**Iran's calendar in your terminal.**<br>
+Jalali, Gregorian and Hijri dates, official holidays, date conversion and prayer times,
+powered by [time.ir](https://www.time.ir).
 
-```text
-$ tir
-Emruz:  5-Shanbeh  10      Dey(10) 1405  Zemestan
-Today:  Thursday   31 December(12) 2026  Winter
-Qamari: 5-Shanbeh  21    Rajab(07) 1448
-System time: 16:32:37
+[![CI](https://github.com/Abolfazlrwm/tir/actions/workflows/ci.yml/badge.svg)](https://github.com/Abolfazlrwm/tir/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Abolfazlrwm/tir?color=8a63d2)](https://github.com/Abolfazlrwm/tir/releases/latest)
+![Python](https://img.shields.io/badge/python-3.10%2B-3776ab)
+![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-0a7bbb)
+![Dependencies](https://img.shields.io/badge/dependencies-none-2ea44f)
+[![License](https://img.shields.io/badge/license-BSD--3--Clause-blue)](LICENSE)
+[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 
-  Dey 1405  |  December 2026 - January 2027  |  Rajab - Sha'ban 1448
- ________  ________  ________  ________  ________  ________  ________
-| Shanbe ||  Yek   ||   Do   ||   Se   || Chahar ||  Panj  || Jom'eh |
- ________  ________  ________  ________  ________  ________  ________
-|        ||        ||        ||        ||        ||        ||        |
-|   28   ||   29   ||   30   ||   01   ||  *02*  ||   03   ||   04   |
-| 09  19 || 10  20 || 11  21 || 12  22 || 13  23 || 14  24 || 15  25 |
-|________||________||________||________||________||________||________|
- ________  ________  ________  ________  ________  ________  ________
-|        ||        ||        ||        ||        ||        ||        |
-|   05   ||   06   ||   07   ||   08   ||   09   ||  [10]  ||   11   |
-| 16  26 || 17  27 || 18  28 || 19  29 || 20  30 || 21  31 || 22  01 |
-|________||________||________||________||________||________||________|
- ________  ________  ________  ________  ________  ________  ________
-|        ||        ||        ||        ||        ||        ||        |
-|   12   ||   13   ||   14   ||   15   ||  *16*  ||   17   ||   18   |
-| 23  02 || 24  03 || 25  04 || 26  05 || 27  06 || 28  07 || 29  08 |
-|________||________||________||________||________||________||________|
- ________  ________  ________  ________  ________  ________  ________
-|        ||        ||        ||        ||        ||        ||        |
-|   19   ||   20   ||   21   ||   22   ||   23   ||   24   ||   25   |
-| 30  09 || 01  10 || 02  11 || 03  12 || 04  13 || 05  14 || 06  15 |
-|________||________||________||________||________||________||________|
- ________  ________  ________  ________  ________  ________  ________
-|        ||        ||        ||        ||        ||        ||        |
-|   26   ||   27   ||   28   ||   29   ||   30   ||   01   ||   02   |
-| 07  16 || 08  17 || 09  18 || 10  19 || 11  20 || 12  21 || 13  22 |
-|________||________||________||________||________||________||________|
+[**راهنمای فارسی**](README.fa.md) · [Install](#install) · [Usage](#usage) · [Scripting](#scripting-and-status-bars) · [How it works](#how-it-works) · [Changelog](CHANGELOG.md)
 
-Powered by https://www.time.ir
-```
-Each day shows its Jalali day, and under it its Hijri and Gregorian days. In a terminal, today is
-green and holidays (Fridays included) are red. Without colors (`-C`), `[10]` marks today and
-`*16*` an official holiday.
+<img src="docs/today.svg" alt="tir: today's dates, the calendar of Dey 1405, the year progress and the next holiday" width="620">
 
-## راهنمای فارسی
-`tir` تاریخ امروز (شمسی، میلادی و قمری)، تقویم ماه جاری با تعطیلات، مناسبت‌های امروز و سخن روز
-را از [time.ir](https://www.time.ir) می‌گیرد و در ترمینال نشان می‌دهد.
+</div>
 
-این نسخه بر پایهٔ پروژهٔ [pouriya/tir](https://github.com/pouriya/tir) است که بعد از طراحی جدید
-time.ir از کار افتاده بود. تغییرات اصلی:
+## Features
 
-* سازگار با سایت جدید time.ir
-* اجرا روی لینوکس، مک و **ویندوز** (رنگ‌ها و اعلان‌ها در هر سه)
-* بدون نیاز به کتابخانهٔ جانبی (`requests` و `lxml` دیگر لازم نیستند)
-* اگر اینترنت یا time.ir در دسترس نباشد، تقویم شمسی روی همین سیستم محاسبه و نمایش داده می‌شود
-* نمایش تاریخ قمری، نام ماه‌ها بالای تقویم و مناسبت‌های امروز (`-e`)
+- **Today at a glance**: the Jalali, Gregorian and Hijri (Qamari) dates, this month with its
+  official holidays, a year progress bar, and countdowns to Nowruz and to the next holiday.
+- **Official data from time.ir**: holidays (the lunar ones too), the official Hijri date of
+  every day of the year, the events of each day and the quote of the day.
+- **Any month, any year**: `tir cal bahman`, `tir cal 1 1406`, `tir year`.
+- **Holidays with a countdown**: `tir holidays`, in English or with the Persian titles of time.ir.
+- **Date conversion**: `tir convert 1405/12/29`, `tir convert 2027-03-21`, `tir convert +100`,
+  Persian digits included.
+- **Prayer times** (Oghat-e Shar'i) of the 31 province capitals: `tir azan shiraz`.
+- **Made for scripts**: `--json` and `--format` for status bars, prompts and widgets, with
+  Persian names and digits.
+- **Desktop notifications** for the quote of the day and upcoming holidays on Linux, macOS
+  and Windows.
+- **Works offline** with an exact Jalali calendar when time.ir cannot be reached.
+- **No dependencies**: Python 3.10+ only. Typed, linted and tested on Linux, macOS and Windows.
 
-نصب (پایتون ۳٫۹ به بالا):
+<table>
+<tr><th><code>tir year</code></th><th><code>tir holidays</code></th></tr>
+<tr>
+<td><img src="docs/year.svg" alt="the twelve months of 1405" width="100%"></td>
+<td><img src="docs/holidays.svg" alt="the official holidays of 1405 with a countdown" width="100%"></td>
+</tr>
+<tr><th><code>tir convert 1405/12/29</code></th><th><code>tir azan shiraz</code></th></tr>
+<tr>
+<td><img src="docs/convert.svg" alt="a date in the three calendars" width="100%"></td>
+<td><img src="docs/azan.svg" alt="the prayer times of Shiraz" width="100%"></td>
+</tr>
+</table>
+
+## Install
+
+With [pipx](https://pipx.pypa.io) (recommended, on every system):
+
 ```sh
 pipx install git+https://github.com/Abolfazlrwm/tir
 ```
-یا بدون Git:
+
+With pip (on Windows, `py` works in place of `python`):
+
 ```sh
-python -m pip install https://github.com/Abolfazlrwm/tir/archive/refs/heads/master.zip
+python -m pip install git+https://github.com/Abolfazlrwm/tir
 ```
-اجرا: `tir` — بدون اعلان دسکتاپ: `tir -q -H` — فهرست گزینه‌ها: `tir -h`
 
-## Installation
-You need **Python 3.9** or newer; nothing else.
+Without Git, install the wheel of the [latest release](https://github.com/Abolfazlrwm/tir/releases/latest):
 
-With [pipx](https://pipx.pypa.io) (recommended on every system):
 ```sh
-pipx install git+https://github.com/Abolfazlrwm/tir
+python -m pip install https://github.com/Abolfazlrwm/tir/releases/download/v26.12.31/tir-26.12.31-py3-none-any.whl
 ```
-With pip, without Git (on Windows, `py` can be used instead of `python`):
+
+Then run `tir`. If the command is not found after a pip install, the `Scripts` (or `bin`)
+folder of Python is not on your `PATH`; `python -m tir` always works.
+Upgrade with `pipx upgrade tir`, remove with `pipx uninstall tir` (or `python -m pip uninstall tir`).
+
+## Usage
+
+| Command | Shows |
+| --- | --- |
+| `tir` | today: the dates, this month, the year progress and the next holiday |
+| `tir cal [MONTH] [YEAR]` | a month: `tir cal 11`, `tir cal bahman`, `tir cal 1 1406` (`-e` lists its events) |
+| `tir year [YEAR]` | the twelve months of a year |
+| `tir holidays [YEAR]` | the official holidays, with a countdown (`--fa` for the Persian titles) |
+| `tir convert DATE` | a date in the three calendars: `1405/10/10`, `2026-12-31`, `today`, `tomorrow`, `+N` |
+| `tir azan [CITY]` | the prayer times of a city (`--list` for the cities, `-d` for another day) |
+
+Options of `tir` itself; the original `tir` had most of them, and they work the same way:
+
+| Option | Effect |
+| --- | --- |
+| `-s`, `-g`, `-l` | hide the solar (Jalali), Gregorian or lunar (Hijri) date |
+| `-t`, `-c`, `-i` | hide the time, the calendar, or the year progress and next holiday |
+| `-e` | show today's events and occasions |
+| `-q`, `-H` | no notification of the quote, or of holidays tomorrow and the day after |
+| `--style modern\|classic\|compact` | the look of the calendar; `classic` is the original one |
+| `-j`, `--json` | today's data as JSON |
+| `-f FORMAT`, `-p` | one line in your own format, optionally with Persian digits |
+
+Options of every command: `-C` (no colors), `--ascii` (no box-drawing characters),
+`-o` (offline), `-u` (download today's data again). `tir -h` and `tir COMMAND -h` show them all.
+
+Without colors (`-C`, or when the output is not a terminal), `[10]` marks today and `*16*` an
+official holiday.
+
+## Scripting and status bars
+
+`--format` fills a template with today's values; `-p` writes its digits in Persian:
+
+```console
+$ tir -f "{weekday_fa} {jd} {jmonth_fa} {jy}" -p
+پنج‌شنبه ۱۰ دی ۱۴۰۵
+$ tir -f "{date} · {hd} {hmonth} · {nowruz} days to Nowruz"
+1405/10/10 · 21 Rajab · 80 days to Nowruz
+$ tir --json | jq -r .next_holiday.name
+Mab'ath
+```
+
+| Fields | Example |
+| --- | --- |
+| `{date}`, `{jy}`, `{jm}`, `{jd}` | `1405/10/10`, `1405`, `10`, `10` (`{jm:02d}` pads with zeros) |
+| `{jmonth}`, `{jmonth_fa}` | `Dey`, `دی` |
+| `{weekday}`, `{weekday_en}`, `{weekday_fa}` | `5-Shanbeh`, `Thursday`, `پنج‌شنبه` |
+| `{gdate}`, `{gy}`, `{gm}`, `{gd}`, `{gmonth}`, `{gmonth_fa}` | `2026-12-31`, `December`, `دسامبر` |
+| `{hdate}`, `{hy}`, `{hm}`, `{hd}`, `{hmonth}`, `{hmonth_fa}` | `1448/07/21`, `Rajab`, `رجب` |
+| `{season}`, `{season_en}`, `{season_fa}` | `Zemestan`, `Winter`, `زمستان` |
+| `{doy}`, `{days_in_year}`, `{progress}`, `{nowruz}` | `286`, `365`, `78` (percent), `80` (days) |
+| `{time}`, `{hour}`, `{minute}` | `16:08` |
+
+The data is cached for the day, so these calls are instant after the first one. A few ideas:
+
 ```sh
-python -m pip install https://github.com/Abolfazlrwm/tir/archive/refs/heads/master.zip
+# tmux
+set -g status-right '#(tir -f "{weekday_fa} {jd} {jmonth_fa}" -p)'
 ```
-From a clone:
-```sh
-git clone https://github.com/Abolfazlrwm/tir
-cd tir
-python -m pip install .
+
+```jsonc
+// Waybar
+"custom/jalali": { "exec": "tir -f '{jd} {jmonth_fa}' -p", "interval": 600 }
 ```
-You can also run it from the cloned folder without installing: `python -m tir`.  
-If the `tir` command is not found after a pip install, the Scripts (or bin) folder of Python is
-not on your `PATH`; `python -m tir` always works.
 
-To uninstall: `pipx uninstall tir` or `python -m pip uninstall tir`.
+tir is also a small Python library:
 
-## Options
-```text
-usage: tir [-h] [-s] [-g] [-l] [-c] [-t] [-C] [-q] [-H] [-e] [-o] [-u] [-a] [-V]
-
-options:
-  -h, --help          show this help message and exit
-  -s, --solar         do not show the solar (Jalali) date
-  -g, --gregorian     do not show the Gregorian date
-  -l, --lunar         do not show the lunar Hijri (Qamari) date
-  -c, --calendar      do not show the calendar
-  -t, --time          do not show the time
-  -C, --color         do not use colors
-  -q, --quote         do not show the quote of the day as a notification
-  -H, --holidays      do not notify when tomorrow or the day after is a holiday
-  -e, --events        show today's events and occasions
-  -o, --offline       do not connect to time.ir; compute the calendar locally
-  -u, --update-cache  download today's data again even if it is cached
-  -a, --about         show the program's description and exit
-  -V, --version       show program's version number and exit
+```python
+>>> import datetime, tir
+>>> tir.from_gregorian(datetime.date(2026, 12, 31))
+(1405, 10, 10)
+>>> tir.to_gregorian(1405, 1, 1)
+datetime.date(2026, 3, 21)
+>>> tir.is_leap(1403), tir.nowruz(1406)
+(True, datetime.date(2027, 3, 21))
 ```
-So for example `tir -g -l -c -t -q -H` shows:
-```text
-Emruz: 5-Shanbeh  10 Dey(10) 1405  Zemestan
 
-Powered by https://www.time.ir
-```
-The options of the original `tir` still work the same way; `-l`, `-e`, `-o` and `-V` are new.
+## Configuration
 
-## Good to know
-* **Once a day:** time.ir is visited at most once a day. Today's data is kept in
-  `~/.cache/tir/` on Linux and BSD (`$XDG_CACHE_HOME/tir/` if set), `~/Library/Caches/tir/` on
-  macOS and `%LOCALAPPDATA%\tir\` on Windows. `TIR_CACHE_DIR` chooses another folder and `tir -u`
-  downloads again.
-* **Offline calendar:** when time.ir cannot be reached or its page has changed, `tir` prints a
-  warning and shows a calendar computed on your computer (`-o` does that on purpose). Its Jalali
-  dates are exact for the years 1210 to 1633 (1831 to 2255), but it has no Hijri dates and marks
-  only Fridays and the fixed solar holidays (1-4, 12 and 13 Farvardin, 14 and 15 Khordad,
-  22 Bahman, 29 Esfand): lunar holidays depend on official announcements.
-* **Notifications** use `notify-send` on Linux and BSD (`sudo apt install libnotify-bin` on
-  Debian and Ubuntu), `osascript` on macOS and Windows PowerShell toasts on Windows 10 and 11.
-  `-q -H` turns them off.
-* **Colors** are used only when the output is a terminal. `-C` or the `NO_COLOR` environment
-  variable turns them off; `FORCE_COLOR` forces them. To change them, edit `THEME` in
-  [`tir/render.py`](tir/render.py).
-* **Persian text** (`-e`) needs a terminal that supports right-to-left text, such as GNOME
-  Terminal or Konsole. Terminals without it show Persian words with their letters reversed.
+| Environment variable | Effect |
+| --- | --- |
+| `TIR_CITY` | the default city of `tir azan`, e.g. `shiraz` or `شیراز` |
+| `TIR_CACHE_DIR` | where the cache is kept |
+| `NO_COLOR` | no colors |
+| `FORCE_COLOR` | colors even when the output is not a terminal |
+
+To change the colors, edit `THEME` in [`tir/style.py`](tir/style.py).
+
+## How it works
+
+- **time.ir** is a Next.js site. tir reads the JSON that its pages embed (the home page, the
+  yearly calendar and the prayer times), not their HTML, whose class names change with every
+  deployment. Each page is downloaded at most once a day and kept in `~/.cache/tir` on Linux,
+  `~/Library/Caches/tir` on macOS and `%LOCALAPPDATA%\tir` on Windows.
+- **Offline**: when time.ir cannot be reached, or its pages change, tir says so and computes
+  the Jalali calendar itself (`-o` asks for that). It is exact from 1210 to 1633 (1831 to 2255)
+  but knows only Fridays and the fixed solar holidays: lunar holidays depend on the moon.
+- **Hijri dates** are official: they come from the yearly calendar of time.ir, which covers the
+  current Jalali year.
+- **Prayer times** of Tehran are the official ones of time.ir. Other cities are computed with
+  the method of the Institute of Geophysics of the University of Tehran (Fajr 17.7°, Maghrib
+  4.5°); for Tehran, the computed times are within a minute of time.ir's.
+- **Notifications** use `notify-send` on Linux and BSD (`sudo apt install libnotify-bin`),
+  `osascript` on macOS and Windows PowerShell toasts on Windows 10 and 11.
+- **Persian text** (`-e`, `--fa`) needs a terminal that handles right-to-left text, such as
+  GNOME Terminal or Konsole; everything else is written in Latin letters and works everywhere.
 
 ## Development
+
 ```sh
-python -m unittest discover -s tests -v
+git clone https://github.com/Abolfazlrwm/tir && cd tir
+python -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activate
+python -m pip install -e ".[dev]"
+python -m unittest discover -s tests -v            # no network needed
+ruff check . && ruff format --check . && mypy
+python scripts/screenshots.py                      # redraws docs/*.svg
 ```
-The tests need no network. See [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Releases are built by GitHub Actions when a `v*` tag is pushed.
 
 ## Credits and license
-* Original program: [pouriya/tir](https://github.com/pouriya/tir) by Pouriya Jahanbakhsh.
-* Dates, holidays, events and quotes come from [time.ir](https://www.time.ir); this project is
-  not affiliated with time.ir.
-* BSD 3-Clause license, see [`LICENSE`](LICENSE).
+
+- tir was written by [Pouriya Jahanbakhsh](https://github.com/pouriya/tir) (2017–2020); this
+  project continues it, with its history.
+- Dates, holidays, events, quotes and the prayer times of Tehran come from
+  [time.ir](https://www.time.ir). This project is not affiliated with time.ir.
+- BSD 3-Clause license, see [LICENSE](LICENSE).
