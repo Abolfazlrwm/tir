@@ -6,6 +6,11 @@ the original tir.
 
 ## [Unreleased]
 
+### Added
+
+- A website on GitHub Pages: https://abolfazlrwm.github.io/tir/
+- An animated demo in the README and a social preview image, both drawn from the real output of tir.
+
 ## [26.12.31] - 2026-12-31
 
 A new tir for the new time.ir, with many new features.

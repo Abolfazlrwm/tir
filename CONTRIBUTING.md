@@ -51,9 +51,14 @@ python -c "from tir import timeir; open('page.html', 'w', encoding='utf-8').writ
 
 Then update `tir/timeir.py` and `tests/helpers.py`.
 
-## Screenshots
+## Screenshots, demo and website
 
-`python scripts/screenshots.py` runs tir and redraws the images of `docs/` from its real output.
+- `python scripts/screenshots.py` runs tir and redraws the SVG images of `docs/` from its real output.
+- `python scripts/demo.py` draws the animated `docs/demo.gif` (it needs `pip install pillow`).
+- `docs/social-preview.png` is `scripts/social-preview.html` captured by a headless Chromium browser; the
+  command is at the top of that file.
+- `site/` is the website. GitHub Actions publishes it, with the images of `docs/`, to GitHub Pages on every
+  change of `site/` or `docs/`.
 
 ## Releases
 
