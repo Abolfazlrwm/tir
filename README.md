@@ -39,16 +39,16 @@ powered by [time.ir](https://www.time.ir).
 - **No dependencies**: Python 3.10+ only. Typed, linted and tested on Linux, macOS and Windows.
 
 <table>
-<tr><th><code>tir year</code></th><th><code>tir holidays</code></th></tr>
+<tr><th><code>tir year</code></th><th><code>tir convert</code> and <code>tir azan</code></th></tr>
 <tr>
-<td><img src="docs/year.svg" alt="the twelve months of 1405" width="100%"></td>
-<td><img src="docs/holidays.svg" alt="the official holidays of 1405 with a countdown" width="100%"></td>
+<td width="50%"><img src="docs/year.svg" alt="the twelve months of 1405" width="100%"></td>
+<td width="50%">
+<img src="docs/convert.svg" alt="a date in the three calendars" width="62%"><br><br>
+<img src="docs/azan.svg" alt="the prayer times of Shiraz" width="100%">
+</td>
 </tr>
-<tr><th><code>tir convert 1405/12/29</code></th><th><code>tir azan shiraz</code></th></tr>
-<tr>
-<td><img src="docs/convert.svg" alt="a date in the three calendars" width="100%"></td>
-<td><img src="docs/azan.svg" alt="the prayer times of Shiraz" width="100%"></td>
-</tr>
+<tr><th colspan="2"><code>tir holidays</code></th></tr>
+<tr><td colspan="2"><img src="docs/holidays.svg" alt="the official holidays of 1405 with a countdown" width="100%"></td></tr>
 </table>
 
 ## Install
