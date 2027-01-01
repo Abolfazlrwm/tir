@@ -29,6 +29,11 @@ jobs:
         run: |
           python -m pip install build
           python -m build
+          python scripts/build_pyz.py dist/tir.pyz
+      - name: Try the zip application
+        run: |
+          python dist/tir.pyz --version
+          python dist/tir.pyz --offline greet
       - name: Create the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -37,7 +42,7 @@ jobs:
           gh release create "$GITHUB_REF_NAME" dist/* --title "tir ${GITHUB_REF_NAME#v}" --notes-file notes.md
 
   windows:
-    name: Windows executable
+    name: Windows
     needs: release
     runs-on: windows-latest
     steps:
@@ -45,20 +50,24 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
-      - name: Build tir.exe
+      - name: Build tir for Windows
         run: |
           python -m pip install pyinstaller
-          pyinstaller --onefile --console --name tir --paths . scripts/pyinstaller_entry.py
-      - name: Try it
+          pyinstaller --onedir --console --name tir --paths . --distpath onedir scripts/pyinstaller_entry.py
+          pyinstaller --onefile --console --name tir --paths . --distpath onefile scripts/pyinstaller_entry.py
+          Compress-Archive -Path onedir\tir\* -DestinationPath tir-windows-x64.zip
+          Copy-Item onefile\tir.exe tir-windows-x64.exe
+      - name: Try them
         run: |
-          dist\tir.exe --version
-          dist\tir.exe --offline -q -H
-          dist\tir.exe --offline azan gonabad
-      - name: Add it to the release
+          .\tir-windows-x64.exe --version
+          .\tir-windows-x64.exe --offline -q -H
+          .\onedir\tir\tir.exe --offline greet
+          $env:TIR_DOWNLOAD_URL = "$PWD\tir-windows-x64.zip"
+          $env:TIR_NO_SETUP = "1"
+          Get-Content -Raw site\install.ps1 | Invoke-Expression
+          & "$env:LOCALAPPDATA\Programs\tir\tir.exe" --version
+      - name: Add them to the release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          name="tir-${GITHUB_REF_NAME#v}-windows-x64.exe"
-          cp dist/tir.exe "$name"
-          gh release upload "$GITHUB_REF_NAME" "$name"
+        run: gh release upload "$GITHUB_REF_NAME" tir-windows-x64.zip tir-windows-x64.exe

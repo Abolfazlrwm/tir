@@ -28,7 +28,10 @@ jobs:
           ruff check --output-format=github .
           ruff format --check .
       - name: mypy
-        run: mypy
+        run: |
+          mypy
+          mypy --platform win32
+          mypy --platform darwin
 
   test:
     name: Python ${{ matrix.python-version }} on ${{ matrix.os }}
@@ -68,6 +71,86 @@ jobs:
           tir --offline live --once
           tir --offline holidays --ics
           tir --offline --json
+          tir --offline greet
+          tir greet
+          tir --offline nowruz
+          tir --offline until nowruz
+          tir --offline age 1370/05/12
+          tir events add 1370/05/12 "A birthday" --yearly
+          tir events
+          tir config
+          tir setup --print
+          tir doctor --offline
+
+  startup:
+    name: Terminal startup on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Install zsh and fish
+        if: runner.os == 'Linux'
+        run: sudo apt-get install -y zsh fish
+      - name: Use a home of its own
+        run: echo "HOME=$RUNNER_TEMP/home" >> "$GITHUB_ENV"
+      - name: Install with the install script
+        run: |
+          mkdir -p "$HOME"
+          printf '# my settings\n' > "$HOME/.bashrc"
+          python scripts/build_pyz.py "$RUNNER_TEMP/tir.pyz"
+          TIR_DOWNLOAD_URL="file://$RUNNER_TEMP/tir.pyz" SHELL=/bin/bash sh site/install.sh
+          "$HOME/.local/bin/tir" setup zsh fish
+          "$HOME/.local/bin/tir" setup --status
+      - name: A new terminal greets
+        run: |
+          greets() {
+            # an interactive shell in a terminal, which is told to exit
+            if [ "$RUNNER_OS" = Linux ]; then
+              printf 'exit\n' | script -qec "$1" /dev/null
+            else
+              printf 'exit\n' | script -q /dev/null sh -c "$1"
+            fi | tee output.txt
+            grep -q "Azan\|Iftar\|Sahar" output.txt
+          }
+          greets "bash --rcfile $HOME/.bashrc -i"
+          greets "zsh -i"
+          if command -v fish >/dev/null; then greets "fish -i"; fi
+          # not in scripts: no terminal, no greeting
+          test -z "$(bash --rcfile "$HOME/.bashrc" -i -c exit 2>/dev/null)"
+      - name: Remove it
+        run: |
+          "$HOME/.local/bin/tir" setup --remove
+          test "$(cat "$HOME/.bashrc")" = "# my settings"
+          ! grep -q "tir" "$HOME/.zshrc" 2>/dev/null
+
+  startup-windows:
+    name: Terminal startup on windows-latest
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Build tir for Windows
+        run: |
+          python -m pip install pyinstaller
+          pyinstaller --onedir --console --name tir --paths . scripts/pyinstaller_entry.py
+          Compress-Archive -Path dist\tir\* -DestinationPath tir-windows-x64.zip
+      - name: Install with the install script
+        run: |
+          $env:TIR_DOWNLOAD_URL = "$PWD\tir-windows-x64.zip"
+          Get-Content -Raw site\install.ps1 | Invoke-Expression
+          $profilePath = powershell -NoProfile -Command '$PROFILE'
+          if (-not (Select-String -Path $profilePath -Pattern '>>> tir >>>')) { throw "tir is not in $profilePath" }
+          powershell -NoLogo -Command ". '$profilePath'"
+          & "$env:LOCALAPPDATA\Programs\tir\tir.exe" greet
+          & "$env:LOCALAPPDATA\Programs\tir\tir.exe" setup --remove
 
   build:
     name: Build the package
@@ -83,3 +166,8 @@ jobs:
         run: |
           python -m pip install dist/*.whl
           tir --offline -q -H
+      - name: Check the zip application
+        run: |
+          python scripts/build_pyz.py dist/tir.pyz
+          python dist/tir.pyz --version
+          python dist/tir.pyz --offline greet
