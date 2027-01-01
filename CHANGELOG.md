@@ -6,6 +6,14 @@ the original tir.
 
 ## [Unreleased]
 
+## [27.01.02.2] - 2027-01-02
+
+### Changed
+
+- In PowerShell, the greeting comes with the first prompt, once the profiles have loaded, so
+  PowerShell no longer reports a slow profile ("Loading personal and system profiles took ...").
+  Run `tir setup` again to update your profile.
+
 ## [27.01.02.1] - 2027-01-02
 
 ### Changed
@@ -140,7 +148,8 @@ A new tir for the new time.ir, with many new features.
 
 - The format of the month names.
 
-[Unreleased]: https://github.com/Abolfazlrwm/tir/compare/v27.01.02.1...HEAD
+[Unreleased]: https://github.com/Abolfazlrwm/tir/compare/v27.01.02.2...HEAD
+[27.01.02.2]: https://github.com/Abolfazlrwm/tir/compare/v27.01.02.1...v27.01.02.2
 [27.01.02.1]: https://github.com/Abolfazlrwm/tir/compare/v27.01.02...v27.01.02.1
 [27.01.02]: https://github.com/Abolfazlrwm/tir/compare/v27.01.01.1...v27.01.02
 [27.01.01.1]: https://github.com/Abolfazlrwm/tir/compare/v27.01.01...v27.01.01.1
