@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import os
 import sys
-from typing import TextIO
+
+TYPE_CHECKING = False  # typing is not loaded: the quick greeting uses this module
+if TYPE_CHECKING:
+    from typing import TextIO
 
 RESET = "\033[0m"
 
@@ -55,6 +58,8 @@ UNICODE_GLYPHS: dict[str, str] = {
     "dot": "·",
     "arrow": "→",
     "dash": "–",
+    "bar": "▌",
+    "ok": "✓",
 }
 ASCII_GLYPHS: dict[str, str] = {
     "top_left": "+",
@@ -73,6 +78,8 @@ ASCII_GLYPHS: dict[str, str] = {
     "dot": "|",
     "arrow": "->",
     "dash": "-",
+    "bar": "|",
+    "ok": "+",
 }
 
 
@@ -149,3 +156,14 @@ def painter(colors: bool = True, unicode: bool = True, stream: TextIO | None = N
     theme = THEME if use_colors(colors, stream) else None
     glyphs = UNICODE_GLYPHS if unicode and supports_unicode(stream) else ASCII_GLYPHS
     return Painter(theme, glyphs)
+
+
+def prepare_output() -> None:
+    """Never fail on characters that the output encoding cannot represent."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            try:  # noqa: SIM105 (contextlib takes a while to load, and the greeting must be quick)
+                reconfigure(errors="replace")
+            except (ValueError, OSError):
+                pass

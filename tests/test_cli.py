@@ -3,12 +3,13 @@ import datetime
 import io
 import json
 import os
+import pathlib
 import tempfile
 import unittest
 from unittest import mock
 
 import helpers
-from tir import cli, notify, style, timeir
+from tir import cli, config, notify, shells, style, timeir
 
 NOW = datetime.datetime(2026, 12, 31, 16, 8, 32)
 
@@ -19,20 +20,27 @@ class CliTest(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
+        folders = {
+            "TIR_CACHE_DIR": os.path.join(self.directory.name, "cache"),
+            "TIR_CONFIG_DIR": os.path.join(self.directory.name, "config"),
+        }
         patches = [
-            mock.patch.dict(os.environ, {"TIR_CACHE_DIR": self.directory.name}),
+            mock.patch.dict(os.environ, folders),
             mock.patch.object(timeir, "fetch_snapshot", side_effect=lambda: timeir.parse_homepage(helpers.home_page())),
             mock.patch.object(timeir, "fetch_year", side_effect=lambda: timeir.parse_year_page(helpers.year_page())),
             mock.patch.object(
                 timeir, "fetch_prayer_times", side_effect=lambda: timeir.parse_prayer_page(helpers.prayer_page())
             ),
             mock.patch.object(notify, "notify"),
+            mock.patch("subprocess.Popen"),  # no downloads in the background
         ]
         for patch in patches:
             patch.start()
             self.addCleanup(patch.stop)
         for name in ("NO_COLOR", "FORCE_COLOR", "TIR_CITY"):
             os.environ.pop(name, None)
+        config.forget()
+        self.addCleanup(config.forget)
 
     def run_tir(self, *arguments):
         output, errors = io.StringIO(), io.StringIO()
@@ -176,6 +184,151 @@ class CliTest(unittest.TestCase):
         status, output, _ = self.run_tir("-a")
         self.assertEqual(status, 0)
         self.assertIn("Pouriya Jahanbakhsh", output)
+
+    def test_greet(self):
+        status, output, _ = self.run_tir("greet", "-C")
+        self.assertEqual(status, 0)
+        self.assertEqual(output.splitlines()[0], "| 5-Shanbeh 10 Dey 1405 | Thursday 31 December 2026")
+        _, output, _ = self.run_tir("greet", "shiraz", "--short", "-C", "--ascii")
+        self.assertTrue(output.startswith("| 5-Shanbeh 10 Dey 1405 | Azan-e Maghreb"))
+        status, _, errors = self.run_tir("greet", "atlantis")
+        self.assertEqual((status, "unknown city" in errors), (2, True))
+
+    def test_setup(self):
+        folder = pathlib.Path(self.directory.name)
+        targets = [shells.Target("bash", folder / ".bashrc"), shells.Target("fish", folder / "conf.d" / "tir.fish")]
+        with (
+            mock.patch.object(shells, "detect", return_value=targets),
+            mock.patch.object(shells, "startup_file", side_effect=lambda shell: folder / f"{shell}.rc"),
+            mock.patch.object(shells, "execution_policy", return_value=None),
+        ):
+            status, output, errors = self.run_tir("setup", "-C")
+            self.assertEqual(status, 0, errors)
+            self.assertIn("tir will greet you in every new terminal", output)
+            self.assertIn("(added)", output)
+            self.assertIn("| 5-Shanbeh 10 Dey 1405", output)  # a preview
+            self.assertIn(shells.BEGIN, (folder / ".bashrc").read_text(encoding="utf-8"))
+            self.assertTrue((folder / "conf.d" / "tir.fish").exists())
+            _, output, _ = self.run_tir("setup", "-C")
+            self.assertIn("(unchanged)", output)
+            _, output, _ = self.run_tir("setup", "--status", "-C")
+            self.assertIn("bash", output)
+            _, output, _ = self.run_tir("setup", "--remove", "-C")
+            self.assertIn("(removed)", output)
+            self.assertFalse((folder / ".bashrc").exists())
+        _, output, _ = self.run_tir("setup", "--print", "zsh", "-C")
+        self.assertIn("# zsh", output)
+        self.assertIn(shells.END, output)
+        status, _, errors = self.run_tir("setup", "tcsh")
+        self.assertEqual((status, "unknown shell" in errors), (2, True))
+
+    def test_events(self):
+        status, output, _ = self.run_tir("events", "-C")
+        self.assertEqual(status, 0)
+        self.assertIn("No events yet", output)
+        _, output, _ = self.run_tir("events", "add", "1370/10/10", "Sara's", "birthday", "--yearly")
+        self.assertIn("yearly 1370/10/10 Sara's birthday; next: 5-Shanbeh 10 Dey 1405 (today)", output)
+        self.run_tir("events", "add", "tomorrow", "Dentist")
+        self.run_tir("events", "add", "5", "Rent", "--monthly")
+        self.run_tir("events", "add", "12/25", "Christmas", "--gregorian")
+        status, _, errors = self.run_tir("events", "add", "1405/13/01", "Wrong")
+        self.assertEqual((status, "month must be 1-12" in errors), (2, True))
+        _, output, _ = self.run_tir("events", "-C")
+        lines = output.splitlines()
+        self.assertIn("today", lines[2])
+        self.assertIn("Sara's birthday (35)", lines[2])
+        self.assertIn("Dentist", lines[3])
+        _, output, _ = self.run_tir("-C", "-q", "-H")
+        self.assertIn("Reminders:    Sara's birthday (35) today  |  Dentist tomorrow", output)
+        _, output, _ = self.run_tir("--json")
+        self.assertEqual(json.loads(output)["reminders"][0]["title"], "Sara's birthday (35)")
+        _, output, _ = self.run_tir("events", "--ics")
+        self.assertTrue(output.startswith("BEGIN:VCALENDAR"))
+        self.assertIn("SUMMARY:Dentist", output)
+        _, output, _ = self.run_tir("events", "remove", "dentist")
+        self.assertEqual(output.strip(), "Removed: 1405/10/11 Dentist")
+        _, output, _ = self.run_tir("events", "--path")
+        self.assertTrue(output.strip().endswith("events.txt"))
+
+    def test_until(self):
+        status, output, _ = self.run_tir("until", "nowruz", "-C")
+        self.assertEqual(status, 0)
+        self.assertIn("Nowruz 1406", output)
+        self.assertIn("in 80 days  |  11 weeks and 3 days", output)
+        self.assertIn("Tahvil-e Sal  Shanbeh 29 Esfand 1405, 23:55 Tehran time", output)
+        self.assertIn("Working days", output)
+        _, output, _ = self.run_tir("until", "yalda", "-C")
+        self.assertIn("Shab-e Yalda 1406", output)
+        _, output, _ = self.run_tir("until", "1405/10/17", "-C")
+        self.assertIn("in 7 days  |  1 week", output)
+        self.assertIn("Working days  5 ", output)  # without a Friday and Mab'ath
+        self.run_tir("events", "add", "1405/11/01", "Exam")
+        _, output, _ = self.run_tir("until", "exam", "-C")
+        self.assertIn("Exam", output)
+        status, _, errors = self.run_tir("until", "someday")
+        self.assertEqual((status, "is not a date" in errors), (2, True))
+
+    def test_age_and_nowruz(self):
+        _, output, _ = self.run_tir("age", "1370/05/12", "-C")
+        self.assertIn("35 years, 4 months and 28 days", output)
+        self.assertIn("turns 36", output)
+        status, _, errors = self.run_tir("age", "1410/01/01")
+        self.assertEqual((status, "in the future" in errors), (2, True))
+        _, output, _ = self.run_tir("nowruz", "-C")
+        self.assertIn("Tahvil-e Sal  Shanbeh 29 Esfand 1405, 23:55 Tehran time  |  20 March 2027, 20:25 UTC", output)
+        self.assertIn("in 79 days 7 hours 46 minutes", output)
+        _, output, _ = self.run_tir("nowruz", "1402", "-C")
+        self.assertIn("20 March 2023, 21:25 UTC", output)
+        self.assertIn("days ago", output)
+
+    def test_config(self):
+        status, output, _ = self.run_tir("config", "-C")
+        self.assertEqual(status, 0)
+        self.assertIn("reminders      7", output)
+        _, output, _ = self.run_tir("config", "style", "compact")
+        self.assertIn("style = compact", output)
+        _, output, _ = self.run_tir("-C", "-q", "-H")
+        self.assertIn(" Sh Ye Do Se Ch Pa Jo", output)
+        _, output, _ = self.run_tir("config", "style")
+        self.assertEqual(output.strip(), "compact")
+        _, output, _ = self.run_tir("config", "style", "--unset")
+        self.assertIn("back to its default: modern", output)
+        self.run_tir("config", "notifications", "off")
+        notify.notify.reset_mock()
+        self.run_tir("-C")
+        notify.notify.assert_not_called()
+        self.run_tir("config", "city", "mashhad")
+        _, output, _ = self.run_tir("azan", "-C")
+        self.assertIn("Mashhad", output)
+        for arguments, message in ((("config", "colour"), "unknown setting"), (("config", "style", "x"), "one of")):
+            status, _, errors = self.run_tir(*arguments)
+            self.assertEqual((status, message in errors), (2, True))
+        _, output, _ = self.run_tir("config", "--path")
+        self.assertTrue(output.strip().endswith("config.ini"))
+
+    def test_doctor(self):
+        with mock.patch.object(shells, "startup_file", return_value=None):
+            status, output, _ = self.run_tir("doctor", "-o", "-C")
+        self.assertEqual(status, 0)
+        self.assertIn("tir ", output)
+        self.assertIn("Tehran (default)", output)
+        self.assertIn("Windows PowerShell", output)
+        self.assertIn("not installed", output)
+
+    def test_stale_calendar_when_time_ir_is_down(self):
+        self.run_tir("year", "-C")  # saves the calendar of 1405
+        later = NOW + datetime.timedelta(days=3)
+        output, errors = io.StringIO(), io.StringIO()
+        with (
+            mock.patch.object(timeir, "fetch_snapshot", side_effect=timeir.TimeIrUnavailable("down")),
+            mock.patch.object(timeir, "fetch_year", side_effect=timeir.TimeIrUnavailable("down")),
+            contextlib.redirect_stdout(output),
+            contextlib.redirect_stderr(errors),
+        ):
+            cli.main(["-C", "-q", "-H"], now=later)
+        self.assertIn("Qamari: 1-Shanbeh  24   Rajab(07) 1448", output.getvalue())
+        self.assertIn("[13]", output.getvalue())
+        self.assertIn("saved on 31 Dec 2026", errors.getvalue())
 
 
 class ColorsTest(unittest.TestCase):

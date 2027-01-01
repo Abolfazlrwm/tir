@@ -10,10 +10,10 @@ import datetime
 import os
 import sys
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import TextIO
 
-from . import holidays, jalali, prayer, render
+from . import astro, holidays, jalali, prayer, render
 from .data import Data
 from .model import GREGORIAN_MONTHS, HIJRI_MONTHS, SOLAR_MONTHS, WEEKDAYS, WEEKDAYS_EN
 from .style import Painter, enable_windows_ansi
@@ -21,6 +21,7 @@ from .style import Painter, enable_windows_ansi
 WIDTH = render.CALENDAR_WIDTH  # the same width as the calendar of "tir"
 PANEL_LABEL = 14
 PANEL_VALUE = WIDTH - render.COMPACT_WIDTH - 3 - PANEL_LABEL
+TAHVIL_DAYS = 30  # from this many days before Nowruz, count down to the Tahvil
 
 # A clock font three lines high, drawn with half blocks; each glyph is doubled in width.
 BIG_DIGITS = {
@@ -86,8 +87,9 @@ def frame(
     now: datetime.datetime,
     paint: Painter,
     official: prayer.PrayerTimes | None = None,
+    reminders: Sequence[tuple[datetime.date, str]] = (),
 ) -> list[str]:
-    """One picture of the dashboard at ``now``."""
+    """One picture of the dashboard at ``now``; ``reminders`` are your coming events."""
     snapshot = data.snapshot()
     today = datetime.date(snapshot.gregorian.year, snapshot.gregorian.month, snapshot.gregorian.day)
     solar, gregorian, hijri = snapshot.solar, snapshot.gregorian, snapshot.hijri
@@ -131,9 +133,23 @@ def frame(
             ),
             ("", _clip(holiday.label(), PANEL_VALUE, paint)),
         ]
-    if solar.year < jalali.MAX_YEAR:
-        rows.append((f"Nowruz {solar.year + 1}", render.relative_days((jalali.nowruz(solar.year + 1) - today).days)))
+    coming = astro.coming_nowruz(today)
+    if coming is not None:
+        new_year, days = coming
+        if days <= TAHVIL_DAYS:
+            moment = astro.to_minute(astro.tahvil(new_year))
+            if moment > now:
+                left = moment - now.replace(second=0, microsecond=0)
+                rows.append(("Tahvil-e Sal", paint(f"{moment:%H:%M}", "good") + " in " + render.long_duration(left)))
+            else:
+                rows.append((f"Nowruz {new_year}", paint("Sal-e no mobarak!", "good")))
+        else:
+            rows.append((f"Nowruz {new_year}", render.relative_days(days)))
     rows.append((str(solar.year), _progress(today, paint, PANEL_VALUE - 5)))
+    for date, title in list(reminders)[:2]:
+        days = (date - today).days
+        label = "Today" if days == 0 else render.relative_days(days).capitalize()
+        rows.append((label, _clip(title, PANEL_VALUE, paint)))
 
     month = render.compact_month(snapshot.calendar, paint, f"{SOLAR_MONTHS[solar.month - 1]} {solar.year}", weeks=6)
     body = []
@@ -153,22 +169,25 @@ def run(
     paint: Painter,
     make_data: Callable[[datetime.date], Data],
     stream: TextIO | None = None,
+    reminders: Callable[[datetime.date], Sequence[tuple[datetime.date, str]]] | None = None,
 ) -> int:
     """Redraws the dashboard every second until Ctrl+C."""
     stream = stream or sys.stdout
     terminal = getattr(stream, "isatty", lambda: False)()
     if terminal and os.name == "nt":
         terminal = enable_windows_ansi()
+    events = reminders(data.today) if reminders else ()
     if not terminal:  # not a terminal that can redraw: one picture
-        print("\n".join(frame(data, city, datetime.datetime.now(), paint)), file=stream)
+        print("\n".join(frame(data, city, datetime.datetime.now(), paint, reminders=events)), file=stream)
         return 0
     stream.write("\033[?25l\033[2J")  # hide the cursor, clear the screen
     try:
         while True:
             now = datetime.datetime.now()
-            if now.date() != data.today:  # a new day: new dates, calendar and prayer times
+            if now.date() != data.today:  # a new day: new dates, calendar, prayer times and events
                 data = make_data(now.date())
-            lines = frame(data, city, now, paint, data.prayer_times(city))
+                events = reminders(data.today) if reminders else ()
+            lines = frame(data, city, now, paint, data.prayer_times(city), events)
             stream.write("\033[H" + "".join(line + "\033[K\n" for line in lines) + "\033[J")
             stream.flush()
             time.sleep(max(0.05, 1 - datetime.datetime.now().microsecond / 1_000_000))

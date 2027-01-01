@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import datetime
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from typing import Any
 
 # Week days start from Saturday, as in the Iranian calendar.
@@ -207,6 +207,17 @@ class YearCalendar:
 
     def month(self, number: int) -> MonthCalendar:
         return self.months[number - 1]
+
+    def with_today(self, today: tuple[int, int, int]) -> YearCalendar:
+        """The same year with ``today`` (Jalali year, month and day) marked as today."""
+        months = []
+        for calendar in self.months:
+            days = [
+                replace(day, is_today=day.in_month and (self.year, calendar.month, day.solar) == today)
+                for day in calendar.days
+            ]
+            months.append(replace(calendar, days=days))
+        return replace(self, months=months)
 
     def hijri_date(self, month: int, day: int) -> tuple[int, int, int] | None:
         index = (month - 1) * 31 + day - 1 if month <= 7 else 186 + (month - 7) * 30 + day - 1

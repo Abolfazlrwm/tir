@@ -5,11 +5,10 @@ from __future__ import annotations
 import datetime
 import threading
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
 from typing import Any, TypeVar
 
-from . import __issues_url__, cache, jalali, prayer, timeir
-from .model import Snapshot, YearCalendar
+from . import __issues_url__, cache, jalali, prayer
+from .model import DateInfo, Snapshot, YearCalendar
 
 _Value = TypeVar("_Value")
 
@@ -18,11 +17,48 @@ def _same(value: dict[str, Any]) -> dict[str, Any]:
     return value
 
 
+def _timeir() -> Any:
+    # The reader of time.ir needs the network modules of Python, which take a while to load:
+    # they are loaded only when a page has to be downloaded.
+    from . import timeir
+
+    return timeir
+
+
+def saved_year(year: int, today: datetime.date) -> tuple[datetime.date, YearCalendar] | None:
+    """The calendar of time.ir for a year as saved on an earlier day, with today marked, or None."""
+    found = cache.load_saved(f"year-{year}")
+    if found is None:
+        return None
+    saved, value = found
+    try:
+        calendar = YearCalendar.from_dict(value)
+    except (KeyError, TypeError, ValueError):
+        return None
+    if calendar.year != year or calendar.source != "time.ir":
+        return None
+    return saved, calendar.with_today(jalali.from_gregorian(today))
+
+
+def saved_snapshot(year: YearCalendar, today: datetime.date) -> Snapshot:
+    """Today's dates and month, taken from the calendar of time.ir for this year."""
+    solar = jalali.date_info(today)
+    hijri = year.hijri_date(solar.month, solar.day)
+    return Snapshot(
+        source=year.source,
+        solar=solar,
+        gregorian=DateInfo(today.year, today.month, today.day, solar.weekday),
+        hijri=DateInfo(hijri[0], hijri[1], hijri[2], solar.weekday) if hijri else None,
+        calendar=year.month(solar.month),
+        quote=None,
+    )
+
+
 class Data:
     """Loads each kind of data once, from the cache of the day or from time.ir.
 
-    When time.ir cannot be used, the offline calendar is used instead and a warning is
-    kept in ``warnings``.
+    When time.ir cannot be used, the calendar of this year saved on an earlier day is used,
+    or else the offline calendar, and a warning is kept in ``warnings``.
     """
 
     def __init__(self, today: datetime.date, offline: bool = False, refresh: bool = False):
@@ -31,9 +67,12 @@ class Data:
         self.refresh = refresh
         self.warnings: list[str] = []
         self._unreachable = False
+        self._problem = ""
         self._lock = threading.Lock()
         self._snapshot: Snapshot | None = None
         self._years: dict[int, YearCalendar] = {}
+        self._saved: tuple[datetime.date, YearCalendar] | None = None
+        self._saved_checked = False
         self._prayer: dict[str, Any] | None = None
 
     @property
@@ -67,14 +106,13 @@ class Data:
                     pass
         if self._unreachable:
             return None
+        timeir = _timeir()
         try:
             value = fetch()
         except timeir.TimeIrUnavailable as error:
             with self._lock:
-                first = not self._unreachable
                 self._unreachable = True
-            if first:  # one warning, even when two pages were requested at the same time
-                self._warn(f"time.ir is not reachable ({error}). Showing the offline calendar.")
+                self._problem = self._problem or f"time.ir is not reachable ({error})"
             return None
         except timeir.TimeIrFormatError as error:
             self._warn(
@@ -85,10 +123,30 @@ class Data:
         cache.save(name, encode(value), self.today)
         return value
 
+    def _saved_year(self) -> tuple[datetime.date, YearCalendar] | None:
+        """This year's calendar of time.ir saved on an earlier day, when time.ir is not reachable."""
+        if not self._saved_checked:
+            self._saved_checked = True
+            self._saved = saved_year(self.current_year, self.today) if self._unreachable else None
+        return self._saved
+
+    def _fall_back(self) -> YearCalendar | None:
+        saved = self._saved_year()
+        if saved is not None:
+            self._warn(f"{self._problem}. Showing the calendar of time.ir saved on {saved[0]:%d %b %Y}.")
+            return saved[1]
+        if self._unreachable:
+            self._warn(f"{self._problem}. Showing the offline calendar.")
+        return None
+
     def snapshot(self) -> Snapshot:
         """Today's dates, this month's calendar and the quote of the day."""
         if self._snapshot is None:
-            snapshot = self._load("today", timeir.fetch_snapshot, Snapshot.to_dict, Snapshot.from_dict)
+            snapshot = self._load("today", lambda: _timeir().fetch_snapshot(), Snapshot.to_dict, Snapshot.from_dict)
+            if snapshot is None:
+                saved = self._fall_back()
+                if saved is not None:
+                    snapshot = saved_snapshot(saved, self.today)
             self._snapshot = snapshot or jalali.offline_snapshot(self.today)
         return self._snapshot
 
@@ -98,9 +156,13 @@ class Data:
         if year not in self._years:
             calendar: YearCalendar | None = None
             if year == self.current_year:
-                calendar = self._load(f"year-{year}", timeir.fetch_year, YearCalendar.to_dict, YearCalendar.from_dict)
+                calendar = self._load(
+                    f"year-{year}", lambda: _timeir().fetch_year(), YearCalendar.to_dict, YearCalendar.from_dict
+                )
                 if calendar is not None and calendar.year != year:
                     calendar = None
+                if calendar is None:
+                    calendar = self._fall_back()
             self._years[year] = calendar or jalali.year_calendar(year, self.today)
         return self._years[year]
 
@@ -117,6 +179,8 @@ class Data:
             for job in jobs:
                 job()
             return
+        from concurrent.futures import ThreadPoolExecutor
+
         with ThreadPoolExecutor(max_workers=len(jobs)) as executor:
             for future in [executor.submit(job) for job in jobs]:
                 future.result()
@@ -133,11 +197,17 @@ class Data:
     def official_prayer_times(self) -> prayer.PrayerTimes | None:
         """Today's official prayer times of Tehran from time.ir, or None."""
         if self._prayer is None:
-            self._prayer = self._load("prayer-tehran", timeir.fetch_prayer_times, _same, _same) or {}
-        data = self._prayer
-        if not data:
-            return None
-        solar = jalali.from_gregorian(self.today)
-        if tuple(data.get("date") or ()) != solar:
-            return None
-        return prayer.PrayerTimes(place="Tehran", date=self.today, times=dict(data["times"]), source="time.ir")
+            self._prayer = self._load("prayer-tehran", lambda: _timeir().fetch_prayer_times(), _same, _same) or {}
+        return official_times(self._prayer, self.today)
+
+
+def official_times(data: dict[str, Any] | None, today: datetime.date) -> prayer.PrayerTimes | None:
+    """The official prayer times of Tehran saved from time.ir, when they are today's."""
+    if not data:
+        return None
+    if tuple(data.get("date") or ()) != jalali.from_gregorian(today):
+        return None
+    try:
+        return prayer.PrayerTimes(place="Tehran", date=today, times=dict(data["times"]), source="time.ir")
+    except (KeyError, TypeError, ValueError):
+        return None

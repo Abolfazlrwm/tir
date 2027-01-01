@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime
 from collections.abc import Sequence
 
-from . import jalali, prayer
+from . import jalali, prayer, quick
 from .holidays import Holiday
 from .model import (
     GREGORIAN_MONTHS,
@@ -516,14 +516,7 @@ def convert_view(
 # Prayer times
 
 
-def duration(delta: datetime.timedelta, seconds: bool = False) -> str:
-    """e.g. "4h 40m", or "4h 40m 12s" with the seconds."""
-    total = max(0, int(delta.total_seconds()))
-    hours, rest = divmod(total, 3600)
-    minutes, rest = divmod(rest, 60)
-    if seconds:
-        return f"{hours}h {minutes:02d}m {rest:02d}s" if hours else f"{minutes}m {rest:02d}s"
-    return f"{hours}h {minutes:02d}m" if hours else f"{minutes}m"
+duration = quick.duration  # e.g. "4h 40m", or "4h 40m 12s" with the seconds
 
 
 def prayer_view(times: prayer.PrayerTimes, now: datetime.datetime, paint: Painter, persian: bool = False) -> list[str]:
@@ -574,3 +567,160 @@ def today_cell(snapshot: Snapshot) -> CalendarDay | None:
         if day.is_today:
             return day
     return None
+
+
+# Countdowns, ages and Nowruz
+
+
+def _plural(count: int, word: str) -> str:
+    return f"{count:,} {word}" + ("" if count == 1 else "s")
+
+
+def weeks_text(days: int) -> str:
+    """e.g. "11 weeks and 2 days"."""
+    weeks, rest = divmod(abs(days), 7)
+    if not weeks:
+        return _plural(rest, "day")
+    return _plural(weeks, "week") + (f" and {_plural(rest, 'day')}" if rest else "")
+
+
+def long_duration(delta: datetime.timedelta) -> str:
+    """e.g. "79 days 15 hours 35 minutes", to the minute."""
+    minutes = max(0, round(delta.total_seconds() / 60))
+    days, minutes = divmod(minutes, 24 * 60)
+    hours, minutes = divmod(minutes, 60)
+    parts = [_plural(days, "day")] if days else []
+    if hours or days:
+        parts.append(_plural(hours, "hour"))
+    parts.append(_plural(minutes, "minute"))
+    return " ".join(parts)
+
+
+def _rows(rows: Sequence[tuple[str, str]], paint: Painter, width: int = 13) -> list[str]:
+    return ["{} {}".format(paint(label.ljust(width), "label"), value) for label, value in rows]
+
+
+def tahvil_text(moment: datetime.datetime, paint: Painter) -> str:
+    """e.g. "Shanbeh 29 Esfand 1405, 23:55 Tehran time"."""
+    info = jalali.date_info(moment.date())
+    return "{} {} {} {}, {} Tehran time".format(
+        WEEKDAYS[info.weekday], info.day, SOLAR_MONTHS[info.month - 1], info.year, paint(f"{moment:%H:%M}", "time")
+    )
+
+
+def until_view(
+    title: str,
+    date: datetime.date,
+    now: datetime.datetime,
+    paint: Painter,
+    working_days: int | None = None,
+    tahvil: datetime.datetime | None = None,
+) -> list[str]:
+    """How long until a day (or since it)."""
+    today = now.date()
+    days = (date - today).days
+    dot = paint.glyph("dot")
+    if days > 0:
+        countdown = "{}  {}  {}".format(paint(relative_days(days), "accent"), dot, weeks_text(days))
+    else:
+        countdown = paint(relative_days(days), "accent")
+    rows = [("Date", f"{paint(solar_text(date), 'month_name')}  {dot}  {gregorian_text(date)}"), ("When", countdown)]
+    if working_days is not None and days > 0:
+        rows.append(("Working days", f"{working_days:,} (without Fridays and official holidays)"))
+    if tahvil is not None:
+        text = tahvil_text(tahvil, paint)
+        if tahvil > now:
+            text += f"  {dot}  in {long_duration(tahvil - now)}"
+        rows.append(("Tahvil-e Sal", text))
+    return [*([paint(title, "title")] if title else []), *_rows(rows, paint)]
+
+
+def age_view(born: datetime.date, today: datetime.date, paint: Painter) -> list[str]:
+    """An age in the Jalali calendar, and the next birthday."""
+    years, months, days = jalali.difference(born, today)
+    lived = (today - born).days
+    dot = paint.glyph("dot")
+    rows = [
+        ("Born", f"{paint(solar_text(born), 'month_name')}  {dot}  {gregorian_text(born)}"),
+        ("Age", paint(f"{_plural(years, 'year')}, {_plural(months, 'month')} and {_plural(days, 'day')}", "accent")),
+        ("Lived", f"{_plural(lived, 'day')}  {dot}  {weeks_text(lived)}"),
+    ]
+    birthday = jalali.next_anniversary(born, today)
+    if birthday is not None:
+        turns = jalali.from_gregorian(birthday)[0] - jalali.from_gregorian(born)[0]
+        left = (birthday - today).days
+        when = "today! Tavalodet mobarak" if left == 0 else relative_days(left)
+        rows.append(("Birthday", f"{solar_text(birthday)}  {dot}  {paint(when, 'accent')}  {dot}  turns {turns}"))
+    return _rows(rows, paint)
+
+
+def nowruz_view(year: int, moment: datetime.datetime, now: datetime.datetime, paint: Painter) -> list[str]:
+    """The Tahvil-e Sal of a Jalali year and the countdown to it."""
+    first = jalali.nowruz(year)
+    dot = paint.glyph("dot")
+    utc = moment - datetime.timedelta(hours=3, minutes=30)
+    rows = [
+        (
+            "Tahvil-e Sal",
+            f"{tahvil_text(moment, paint)}  {dot}  "
+            f"{utc.day} {GREGORIAN_MONTHS[utc.month - 1]} {utc.year}, {utc:%H:%M} UTC",
+        ),
+        ("1 Farvardin", f"{solar_text(first)}  {dot}  {gregorian_text(first)}"),
+    ]
+    if moment > now:
+        rows.append(("Countdown", paint("in " + long_duration(moment - now), "accent")))
+    else:
+        rows.append(("Countdown", paint(relative_days((moment.date() - now.date()).days), "note")))
+    note = "Computed with the method of Meeus; the announced moment can differ by up to a minute."
+    return [paint(f"Nowruz {year}", "title"), *_rows(rows, paint), "", paint(note, "note")]
+
+
+# Your events
+
+
+def reminders_line(items: Sequence[tuple[datetime.date, str]], today: datetime.date, paint: Painter) -> str:
+    """e.g. "Reminders:    Sara's birthday (35) today  ·  Rent in 3 days"."""
+    parts = [paint(title, "title") + " " + paint(relative_days((date - today).days), "accent") for date, title in items]
+    dot = paint.glyph("dot")
+    return paint("Reminders:".ljust(len("Next holiday:")), "label") + " " + f"  {dot}  ".join(parts)
+
+
+def events_view(
+    rows: Sequence[tuple[int, datetime.date | None, str, str]], today: datetime.date, path: str, paint: Painter
+) -> list[str]:
+    """Your events: (number, next day or None when passed, title, repeat), in the order to show."""
+    lines = [paint("Your events", "title") + paint(f"  {paint.glyph('dot')}  {path}", "note"), ""]
+    if not rows:
+        return [
+            *lines,
+            paint("No events yet. For example:", "note"),
+            '  tir events add 1405/11/03 "Dentist at 16:30"',
+            '  tir events add 1370/05/12 "Sara\'s birthday" --yearly',
+            "  tir events add 1 Rent --monthly",
+        ]
+    for number, date, title, repeat in rows:
+        if date is None:
+            lines.append(paint(f"  {number:>2}  {'passed':<11}  {'':<22}{title}", "note"))
+            continue
+        info = jalali.date_info(date)
+        when = relative_days((date - today).days)
+        day = f"{WEEKDAYS[info.weekday]} {info.day} {SOLAR_MONTHS[info.month - 1]}"
+        kind = paint(f"  ({repeat})", "note") if repeat != "once" else ""
+        style = "accent" if date == today else "normal"
+        lines.append(f"  {number:>2}  {paint(f'{when:<11}', style)}  {day:<22}{title}{kind}")
+    return lines
+
+
+# Settings
+
+
+def settings_view(rows: Sequence[tuple[str, str, str, str]], path: str, paint: Painter) -> list[str]:
+    """The settings: (key, value, where the value comes from, help)."""
+    lines = [paint("Settings", "title") + paint(f"  {paint.glyph('dot')}  {path}", "note"), ""]
+    for key, value, origin, description in rows:
+        lines.append(
+            f"  {paint(key.ljust(14), 'label')} {paint(value.ljust(9), 'accent')} {origin.ljust(10)} "
+            + paint(description, "note")
+        )
+    lines += ["", paint("Change one with: tir config KEY VALUE  (tir config KEY --unset for the default)", "note")]
+    return lines

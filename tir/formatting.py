@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime
 import json
 import re
+from collections.abc import Sequence
 from typing import Any
 
 from . import jalali, prayer, render
@@ -185,8 +186,9 @@ def to_json(
     next_holiday: Holiday | None = None,
     city: prayer.City | None = None,
     times: prayer.PrayerTimes | None = None,
+    reminders: Sequence[tuple[datetime.date, str]] = (),
 ) -> str:
-    """Today's data as JSON."""
+    """Today's data as JSON; ``reminders`` are your coming events as (day, title) pairs."""
     values = fields(snapshot, now)
     solar, gregorian, hijri = snapshot.solar, snapshot.gregorian, snapshot.hijri
     today = datetime.date(gregorian.year, gregorian.month, gregorian.day)
@@ -228,6 +230,15 @@ def to_json(
         "days_to_nowruz": values["nowruz"] if values["nowruz"] != "" else None,
         "next_holiday": None,
         "next_azan": None,
+        "reminders": [
+            {
+                "jalali": "{}/{:02d}/{:02d}".format(*jalali.from_gregorian(date)),
+                "gregorian": date.isoformat(),
+                "days_left": (date - today).days,
+                "title": title,
+            }
+            for date, title in reminders
+        ],
         "quote": {"text": snapshot.quote.text, "author": snapshot.quote.author} if snapshot.quote else None,
         "time": now.isoformat(timespec="seconds"),
     }

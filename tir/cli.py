@@ -3,39 +3,34 @@
 from __future__ import annotations
 
 import argparse
-import contextlib
 import datetime
 import os
+import re
 import sys
 import traceback
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from . import (
-    __issues_url__,
-    __original_url__,
-    __url__,
-    __version__,
-    formatting,
-    holidays,
-    ics,
-    jalali,
-    live,
-    notify,
-    prayer,
-    render,
-)
+from . import __issues_url__, __original_url__, __url__, __version__, config, holidays, jalali, prayer, render
 from .data import Data
 from .model import SOLAR_MONTHS, SOLAR_MONTHS_FA, Snapshot
-from .style import Painter, painter
+from .style import Painter, painter, prepare_output
+
+if TYPE_CHECKING:
+    from .events import Reminder
+
+# Modules that take a while to load (the network, desktop notifications, subprocesses) are
+# imported by the commands that use them, so that "tir greet" starts quickly.
 
 ABOUT = f"""\
 tir {__version__}: Iran's calendar in your terminal, powered by https://www.time.ir
 
 Today's Jalali, Gregorian and Hijri dates, the calendar of any month with its official
-holidays, the whole year, a holiday countdown, date conversion, the prayer times of
-Iranian cities and a live dashboard. Works on Linux, macOS and Windows, with no dependencies.
+holidays, the whole year, prayer times, a live dashboard, a greeting for every new terminal,
+your own events, countdowns and the moment of Nowruz. Works on Linux, macOS and Windows,
+with no dependencies.
 
 Project page:  {__url__}
 Based on the original tir by Pouriya Jahanbakhsh: {__original_url__}
@@ -48,26 +43,40 @@ calendar with its official holidays, and more. Powered by https://www.time.ir.
 
 EPILOG = """\
 commands:
-  tir                       today: dates, calendar, year progress, next holiday
+  tir                       today: dates, calendar, year progress, next holiday and azan
   tir cal [MONTH] [YEAR]    a month: tir cal, tir cal 11, tir cal bahman 1406
   tir year [YEAR]           the twelve months of a year
   tir holidays [YEAR]       the official holidays of a year, with a countdown
   tir convert DATE          1405/10/10 <-> 2026-12-31; also today, tomorrow, +10
   tir azan [CITY]           prayer times (Oghat-e Shar'i) of Iranian cities
   tir live [CITY]           a live dashboard with a big clock and countdowns
+  tir greet                 two short lines for a new terminal
+  tir setup                 greet in every new terminal: PowerShell, bash, zsh, fish
+  tir events                your birthdays, anniversaries and appointments
+  tir until TARGET          a countdown: tir until nowruz, tir until 1406/01/01
+  tir age BIRTHDAY          an age in the Jalali calendar and the next birthday
+  tir nowruz [YEAR]         the moment of Tahvil-e Sal and the countdown to it
+  tir config [KEY] [VALUE]  settings: city, style, notifications, greeting
+  tir doctor                what tir sees on this computer
 
 examples:
-  tir -q -H                 no desktop notifications
-  tir --style classic       the calendar of the original tir
+  tir setup                 the greeting in every new terminal (undo: tir setup --remove)
+  tir events add 1370/05/12 "Sara's birthday" --yearly
+  tir config city shiraz    prayer times of Shiraz everywhere
   tir -f "{weekday_fa} {jd} {jmonth_fa}" -p
                             one line for a status bar: پنج‌شنبه ۱۰ دی
   tir --json                today's data for scripts
-  tir azan shiraz           prayer times of Shiraz
   tir holidays --ics holidays.ics
                             the holidays for Google Calendar, Outlook or a phone
 
 Run "tir COMMAND -h" for the options of a command.
 """
+
+OCCASIONS = {
+    "nowruz": ("nowruz", "norooz", "nowrooz", "noruz", "eid", "نوروز", "عید"),
+    "yalda": ("yalda", "shab-e yalda", "shabe yalda", "یلدا", "شب یلدا"),
+    "suri": ("chaharshanbe suri", "chaharshanbesuri", "suri", "چهارشنبه سوری"),
+}
 
 
 class UsageError(Exception):
@@ -117,7 +126,7 @@ def build_parser() -> argparse.ArgumentParser:
     add("-e", "--events", action="store_true", help="show today's events and occasions")
     add("-q", "--quote", action="store_false", help="do not show the quote of the day as a notification")
     add("-H", "--holidays", action="store_false", help="do not notify when tomorrow or the day after is a holiday")
-    add("--style", choices=render.STYLES, default="modern", help="the look of the calendar (default: modern)")
+    add("--style", choices=render.STYLES, help="the look of the calendar (default: tir config style, modern)")
     add("-j", "--json", action="store_true", help="print today's data as JSON")
     add("-f", "--format", metavar="FORMAT", help='print one line, e.g. "{date}" or "{weekday_fa} {jd} {jmonth_fa}"')
     add("-p", "--persian-digits", action="store_true", help="write the digits of --format in Persian")
@@ -191,7 +200,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="show prayer times",
         description="Show the prayer times (Oghat-e Shar'i) of a city.",
     )
-    azan.add_argument("city", nargs="?", help="city in English or Persian (default: $TIR_CITY or Tehran)")
+    azan.add_argument("city", nargs="?", help="city in English or Persian (default: tir config city, Tehran)")
     azan.add_argument("-d", "--date", help="another day: 1405/10/20, 2027-01-10, tomorrow or +N")
     azan.add_argument("--list", action="store_true", help="list the cities and exit")
     azan.add_argument(
@@ -206,9 +215,138 @@ def build_parser() -> argparse.ArgumentParser:
         description="A dashboard that updates every second: a big clock, today's dates, the month, and "
         "countdowns to the next azan, the next holiday and Nowruz. Ctrl+C quits.",
     )
-    dashboard.add_argument("city", nargs="?", help="city of the prayer times (default: $TIR_CITY or Tehran)")
+    dashboard.add_argument("city", nargs="?", help="city of the prayer times (default: tir config city, Tehran)")
     dashboard.add_argument("--once", action="store_true", help="show the dashboard once and exit")
     _add_common_options(dashboard, main=False)
+
+    greet = commands.add_parser(
+        "greet",
+        aliases=["hello"],
+        help="two short lines for a new terminal",
+        description="Two short lines for the start of a terminal: today's dates, the next azan, the next "
+        "holiday, Nowruz and your coming events. Quick and offline: it never waits for the network. "
+        '"tir setup" shows it in every new terminal.',
+    )
+    greet.add_argument("city", nargs="?", help="city of the next azan (default: tir config city, Tehran)")
+    greet.add_argument(
+        "-1", "--short", action="store_const", const=True, default=None, help="one line (tir config greeting short)"
+    )
+    greet.add_argument(
+        "--once",
+        action="store_const",
+        const=True,
+        default=None,
+        help="greet in the first terminal of the day only (tir config greeting_once on)",
+    )
+    greet.add_argument("--refresh", action="store_true", help=argparse.SUPPRESS)
+    _add_common_options(greet, main=False)
+
+    setup = commands.add_parser(
+        "setup",
+        help="greet in every new terminal",
+        description="Show the greeting of tir (tir greet) in every new terminal. tir adds a few marked lines "
+        "to the startup files of PowerShell, bash, zsh and fish, and removes them with --remove.",
+    )
+    setup.add_argument(
+        "shells",
+        nargs="*",
+        metavar="SHELL",
+        help="powershell, pwsh, bash, zsh or fish (default: the shells used on this computer)",
+    )
+    setup.add_argument("--remove", action="store_true", help="remove the greeting from the startup files")
+    setup.add_argument("--status", action="store_true", help="show which shells greet")
+    setup.add_argument(
+        "--print", dest="show", action="store_true", help="print the lines for the startup files instead of adding them"
+    )
+    _add_common_options(setup, main=False)
+
+    events = commands.add_parser(
+        "events",
+        aliases=["event", "reminders"],
+        help="your birthdays, anniversaries and appointments",
+        description="Your own events. The greeting and tir remind you of them; they are kept in a text file "
+        "that you can edit (tir events --path).",
+    )
+    actions = events.add_subparsers(dest="action", title="actions", metavar="ACTION")
+    event_add = actions.add_parser(
+        "add",
+        help="add an event",
+        description='Add an event, e.g. tir events add 1405/11/03 "Dentist at 16:30".',
+    )
+    event_add.add_argument(
+        "date", help="1405/11/03, 2027-02-14, 05/12 (every year), a day number with --monthly, today, tomorrow, +10"
+    )
+    event_add.add_argument("title", nargs="+", help="what the event is")
+    repeat = event_add.add_mutually_exclusive_group()
+    repeat.add_argument(
+        "-y", "--yearly", action="store_true", help="every year on this day; with a full date, its years are counted"
+    )
+    repeat.add_argument("-m", "--monthly", action="store_true", help="every month on this day")
+    event_add.add_argument("-g", "--gregorian", action="store_true", help="a day of the Gregorian calendar")
+    event_remove = actions.add_parser(
+        "remove", aliases=["rm", "delete"], help="remove an event", description="Remove an event."
+    )
+    event_remove.add_argument("event", help="its number, as tir events shows it, or a word of its title")
+    events.add_argument("--path", action="store_true", help="print the path of the events file")
+    events.add_argument(
+        "--ics",
+        nargs="?",
+        const="-",
+        metavar="FILE",
+        help="write the events of the next two years as an iCalendar file (without FILE: print it)",
+    )
+    _add_common_options(events, main=False)
+
+    until = commands.add_parser(
+        "until",
+        aliases=["countdown"],
+        help="how long until a day",
+        description="How long until a day: the days, the weeks and the working days.",
+    )
+    until.add_argument(
+        "target",
+        nargs="+",
+        help="a date (1406/01/01, 2027-06-01, +100), nowruz, yalda, chaharshanbe suri, or a word of one of your events",
+    )
+    _add_common_options(until, main=False)
+
+    age = commands.add_parser(
+        "age", help="an age in the Jalali calendar", description="An age in the Jalali calendar and the next birthday."
+    )
+    age.add_argument("birthday", help="1370/05/12 or 1991-08-03")
+    _add_common_options(age, main=False)
+
+    nowruz = commands.add_parser(
+        "nowruz",
+        aliases=["tahvil"],
+        help="the moment of Tahvil-e Sal",
+        description="The moment of the March equinox that begins a Jalali year (Tahvil-e Sal), and the "
+        "countdown to it. Computed locally, to the minute.",
+    )
+    nowruz.add_argument("year", nargs="?", help="Jalali year (default: the coming Nowruz)")
+    _add_common_options(nowruz, main=False)
+
+    settings = commands.add_parser(
+        "config",
+        aliases=["settings"],
+        help="show or change the settings",
+        description="Show or change the settings of tir: "
+        + ", ".join(f"{item.key} ({item.help})" for item in config.SETTINGS)
+        + ".",
+    )
+    settings.add_argument("key", nargs="?", help=", ".join(item.key for item in config.SETTINGS))
+    settings.add_argument("value", nargs="?", help="its new value")
+    settings.add_argument("--unset", action="store_true", help="go back to the default value")
+    settings.add_argument("--path", action="store_true", help="print the path of the settings file")
+    _add_common_options(settings, main=False)
+
+    doctor = commands.add_parser(
+        "doctor",
+        help="what tir sees on this computer",
+        description="What tir sees on this computer: its version, files, settings, shells and whether "
+        "time.ir can be reached (-o skips that).",
+    )
+    _add_common_options(doctor, main=False)
     return parser
 
 
@@ -261,6 +399,8 @@ def parse_month(text: str) -> int:
 
 
 def _date(text: str, today: datetime.date) -> datetime.date:
+    from . import formatting
+
     try:
         return formatting.parse_date(text, today)
     except ValueError as error:
@@ -274,16 +414,40 @@ def _city(name: str | None) -> prayer.City:
         raise UsageError(str(error.args[0])) from None
 
 
+def _home_city(data: Data) -> prayer.City:
+    """The city of the settings; a mistake in it must not stop tir."""
+    try:
+        return prayer.default_city()
+    except LookupError as error:
+        data.warn(f"TIR_CITY: {error.args[0]}; showing the times of Tehran.")
+        return prayer.find_city(prayer.DEFAULT_CITY)
+
+
+def _style(options: argparse.Namespace) -> str:
+    return getattr(options, "style", None) or config.get("style")
+
+
+def _reminders(today: datetime.date, data: Data) -> list[tuple[datetime.date, str]]:
+    """Your events of the coming days (tir config reminders), as (day, title) pairs."""
+    from . import events
+
+    if not events.events_file().exists():
+        return []
+    reminders, problems = events.load()
+    for problem in problems:
+        data.warn(f"{events.events_file()}: {problem}")
+    found = events.upcoming(reminders, today, int(config.get("reminders")))
+    return [(date, reminder.label(date)) for date, reminder in found]
+
+
 # Commands
 
 
 def run_today(context: Context) -> str:
+    from . import formatting
+
     options, data, paint, now = context.options, context.data, context.paint, context.now
-    try:
-        city = prayer.default_city()
-    except LookupError as error:  # a mistake in TIR_CITY must not stop the calendar
-        data.warn(f"TIR_CITY: {error.args[0]}; showing the times of Tehran.")
-        city = prayer.find_city(prayer.DEFAULT_CITY)
+    city = _home_city(data)
     tehran = city.key == prayer.DEFAULT_CITY
     if options.format:
         data.prefetch(snapshot=True, year=False, prayer_times=tehran)
@@ -300,13 +464,13 @@ def run_today(context: Context) -> str:
     today = datetime.date(snapshot.gregorian.year, snapshot.gregorian.month, snapshot.gregorian.day)
     if options.json:
         next_holiday = holidays.next_holiday(data.year(snapshot.solar.year), today)
-        return formatting.to_json(snapshot, now, next_holiday, city, data.prayer_times(city))
+        return formatting.to_json(snapshot, now, next_holiday, city, data.prayer_times(city), _reminders(today, data))
 
     lines = render.date_lines(snapshot, paint, options.solar, options.gregorian, options.lunar)
     if options.time:
         lines.append(render.time_line(now, paint))
     if options.calendar:
-        lines += ([""] if lines else []) + render.month_view(snapshot.calendar, paint, options.style)
+        lines += ([""] if lines else []) + render.month_view(snapshot.calendar, paint, _style(options))
     if options.info:
         lines += [""] if lines else []
         lines.append(render.progress_line(today, paint))
@@ -315,6 +479,9 @@ def run_today(context: Context) -> str:
             lines.append(holiday_line)
         key, moment = prayer.next_azan(city, now, data.prayer_times(city))
         lines.append(render.azan_line(key, moment, city.name, now, paint))
+        reminders = _reminders(today, data)
+        if reminders:
+            lines.append(render.reminders_line(reminders[:3], today, paint))
     if options.events:
         events = snapshot.calendar.events_on(snapshot.solar.day)
         lines += ([""] if lines else []) + render.event_lines(events, paint)
@@ -332,7 +499,7 @@ def run_cal(context: Context) -> str:
     month = parse_month(month_text) if month_text is not None else current.month
     year = _year(year_text, current.year)
     calendar = data.year(year).month(month)
-    lines = render.month_view(calendar, paint, getattr(options, "style", "modern"))
+    lines = render.month_view(calendar, paint, _style(options))
     if getattr(options, "events", False):
         lines += ["", *render.month_event_lines(calendar, paint)]
     return "\n".join([*lines, "", render.footer_line(calendar.source, paint)])
@@ -344,20 +511,27 @@ def run_year(context: Context) -> str:
     return "\n".join([*lines, "", render.footer_line(year.source, context.paint)])
 
 
+def _write(target: str, document: str, what: str) -> str:
+    """Prints a calendar file ("-") or writes it; returns what to print."""
+    if target == "-":
+        return document.replace("\r\n", "\n").rstrip("\n")
+    path = Path(target)
+    try:
+        path.write_text(document, encoding="utf-8", newline="")
+    except OSError as error:
+        raise UsageError(f"could not write {path}: {error}") from None
+    return f"Wrote {what} to {path}"
+
+
 def run_holidays(context: Context) -> str:
     year = context.data.year(_year(context.options.year, context.data.current_year))
     found = holidays.official_holidays(year)
     target = getattr(context.options, "ics", None)
     if target is not None:
+        from . import ics
+
         document = ics.calendar(found, year.year, context.options.persian)
-        if target == "-":
-            return document.replace("\r\n", "\n").rstrip("\n")
-        path = Path(target)
-        try:
-            path.write_text(document, encoding="utf-8", newline="")
-        except OSError as error:
-            raise UsageError(f"could not write {path}: {error}") from None
-        return f"Wrote the {len(found)} official holidays of {year.year} to {path}"
+        return _write(target, document, f"the {len(found)} official holidays of {year.year}")
     lines = render.holidays_view(year, found, context.today, context.paint, context.options.persian)
     return "\n".join([*lines, "", render.footer_line(year.source, context.paint)])
 
@@ -383,17 +557,304 @@ def run_azan(context: Context) -> str:
 
 
 def run_live(context: Context) -> str:
+    from . import live
+
     options, data = context.options, context.data
     city = _city(options.city)
     data.prefetch(snapshot=True, year=True, prayer_times=city.key == prayer.DEFAULT_CITY)
+    reminders = _reminders(context.today, data)
     if options.once:
-        return "\n".join(live.frame(data, city, context.now, context.paint, data.prayer_times(city)))
+        return "\n".join(live.frame(data, city, context.now, context.paint, data.prayer_times(city), reminders))
 
     def new_day(today: datetime.date) -> Data:
         return Data(today, offline=data.offline)
 
-    live.run(data, city, context.paint, new_day)
+    live.run(data, city, context.paint, new_day, reminders=lambda today: _reminders(today, data))
     return ""
+
+
+def run_greet(context: Context) -> str:
+    from . import greet
+
+    options = context.options
+    if options.refresh:
+        greet.refresh(context.today)
+        return ""
+    city = _city(options.city) if options.city else _home_city(context.data)
+    return greet.run(
+        context.now,
+        city,
+        context.paint,
+        short=options.short,
+        once=options.once,
+        background=not options.offline,
+        save=options.city is None,
+    )
+
+
+def run_setup(context: Context) -> str:
+    from . import greet, shells
+
+    options, paint = context.options, context.paint
+    wanted = [name.lower() for name in options.shells]
+    for name in wanted:
+        if name not in shells.SHELLS:
+            raise UsageError(f"unknown shell {name!r}; tir knows {', '.join(shells.SHELLS)}")
+    program = shells.command()
+    if options.show:
+        blocks: list[str] = []
+        for shell in wanted or shells.SHELLS:
+            blocks += [paint(f"# {shells.NAMES[shell]}", "title"), *shells.snippet(shell, program), ""]
+        return "\n".join(blocks).rstrip()
+    ok = paint(paint.glyph("ok"), "good")
+    if options.status:
+        lines = []
+        for shell in wanted or shells.SHELLS:
+            path = shells.startup_file(shell)
+            if path is None:
+                lines.append(f"  {' '} {shells.NAMES[shell]:<19} " + paint("not installed", "note"))
+            elif shells.is_installed(shells.Target(shell, path)):
+                lines.append(f"  {ok} {shells.NAMES[shell]:<19} {path}")
+            else:
+                lines.append(f"  {' '} {shells.NAMES[shell]:<19} {path}  " + paint("(off)", "note"))
+        return "\n".join(lines)
+    targets = shells.detect(wanted or None)
+    if not targets:
+        raise UsageError("no shell was found; name one, e.g. tir setup bash (powershell, pwsh, bash, zsh or fish)")
+    lines = []
+    if options.remove:
+        for target in targets:
+            removed = shells.uninstall(target)
+            state = "removed" if removed else "was not set up"
+            lines.append(f"  {ok if removed else ' '} {target.name:<19} {target.path}  " + paint(f"({state})", "note"))
+        return "\n".join(["tir will not greet in these shells any more:", "", *lines])
+    problems = []
+    for target in targets:
+        try:
+            state = shells.install(target, program)
+        except OSError as error:
+            lines.append(f"  {paint('x', 'holiday')} {target.name:<19} {target.path}  ({error})")
+            continue
+        lines.append(f"  {ok} {target.name:<19} {target.path}  " + paint(f"({state})", "note"))
+        if target.shell in ("powershell", "pwsh"):
+            policy = shells.execution_policy(target.shell)
+            if policy:
+                problems.append(
+                    f"{target.name} does not run profiles here (execution policy {policy}). Allow them with:\n"
+                    "  Set-ExecutionPolicy -Scope CurrentUser RemoteSigned"
+                )
+    # The greeting never downloads anything: fill the cache now, for a complete first greeting.
+    if not context.options.offline:
+        context.data.prefetch(snapshot=True, year=True, prayer_times=True)
+    preview = greet.run(context.now, _home_city(context.data), paint, once=False, background=False)
+    return "\n".join(
+        [
+            "tir will greet you in every new terminal:",
+            "",
+            *lines,
+            *(["", *(paint(problem, "holiday") for problem in problems)] if problems else []),
+            "",
+            preview,
+            "",
+            paint("Open a new terminal to see it. Settings: tir config. Undo: tir setup --remove", "note"),
+        ]
+    )
+
+
+def _event_from_arguments(options: argparse.Namespace, today: datetime.date) -> Reminder:
+    """The event that "tir events add" describes."""
+    from . import events, formatting
+
+    text = options.date.strip().translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹", "0123456789"))
+    title = " ".join(options.title).strip()
+    prefix = "g:" if options.gregorian else ""
+    if options.monthly:
+        day = text if text.isdigit() else str(formatting.parse_date(text, today).day)
+        line = f"monthly {prefix}{day} {title}"
+    elif re.fullmatch(r"\d{1,2}[/.\-]\d{1,2}", text):
+        line = f"yearly {prefix}{text} {title}"
+    else:
+        date = formatting.parse_date(text, today)
+        if options.gregorian:
+            full = date.isoformat()
+        else:
+            year, month, day_number = jalali.from_gregorian(date)
+            full = f"{year}/{month:02d}/{day_number:02d}"
+        line = ("yearly " if options.yearly else "") + f"{full} {title}"
+    return events.parse_line(line)
+
+
+def run_events(context: Context) -> str:
+    from . import events
+
+    options, paint, today = context.options, context.paint, context.today
+    action = getattr(options, "action", None)
+    if action == "add":
+        try:
+            reminder = _event_from_arguments(options, today)
+        except ValueError as error:
+            raise UsageError(str(error)) from None
+        path = events.add(reminder)
+        following = reminder.next_date(today)
+        when = ""
+        if following is not None:
+            when = f"; next: {render.solar_text(following)} ({render.relative_days((following - today).days)})"
+        return f"Added to {path}: {reminder.line()}{when}"
+    if action in ("remove", "rm", "delete"):
+        try:
+            removed = events.remove(options.event)
+        except (LookupError, ValueError) as error:
+            raise UsageError(str(error)) from None
+        return f"Removed: {removed.line()}"
+    path = events.events_file()
+    if options.path:
+        return str(path)
+    reminders, problems = events.load()
+    for problem in problems:
+        context.data.warn(f"{path}: {problem}")
+    if options.ics is not None:
+        from . import ics
+
+        found = events.upcoming(reminders, today, 2 * 366)
+        document = ics.events_calendar([(date, reminder.label(date)) for date, reminder in found])
+        return _write(options.ics, document, f"{len(found)} days of your events")
+    rows = []
+    for number, reminder in enumerate(reminders, start=1):
+        following = reminder.next_date(today)
+        title = reminder.label(following) if following else reminder.title
+        rows.append((number, following, title, reminder.repeat))
+    rows.sort(key=lambda row: (row[1] is None, row[1] or today, row[0]))
+    return "\n".join(render.events_view(rows, today, str(path), paint))
+
+
+def _working_days(data: Data, start: datetime.date, end: datetime.date) -> tuple[int, list[int]] | None:
+    """The days after ``start`` up to ``end`` that are not Fridays or official holidays, and the
+    years whose lunar holidays are not known (only their fixed holidays are counted)."""
+    if not start < end or (end - start).days > 3700:
+        return None
+    count = 0
+    days_off: dict[int, set[tuple[int, int]]] = {}
+    estimated: list[int] = []
+    day = start + datetime.timedelta(days=1)
+    while day <= end:
+        year, month, day_number = jalali.from_gregorian(day)
+        if year not in days_off:
+            calendar = data.year(year)
+            days_off[year] = {(holiday.month, holiday.day) for holiday in holidays.official_holidays(calendar)}
+            if calendar.source != "time.ir":
+                estimated.append(year)
+        if day.weekday() != 4 and (month, day_number) not in days_off[year]:
+            count += 1
+        day += datetime.timedelta(days=1)
+    return count, estimated
+
+
+def run_until(context: Context) -> str:
+    from . import astro, events, formatting, greet
+
+    options, now, today, paint = context.options, context.now, context.today, context.paint
+    target = " ".join(options.target).strip()
+    wanted = target.lower()
+    tahvil = None
+    current_year = jalali.from_gregorian(today)[0]
+    if wanted in OCCASIONS["nowruz"]:
+        found = astro.next_tahvil(now)
+        if found is None:
+            raise UsageError("there is no Nowruz left in the calendar of tir")
+        year, moment = found
+        date, title, tahvil = jalali.nowruz(year), f"Nowruz {year}", astro.to_minute(moment)
+    elif wanted in OCCASIONS["yalda"]:
+        year = current_year if jalali.to_gregorian(current_year, 9, 30) >= today else current_year + 1
+        date, title = jalali.to_gregorian(year, 9, 30), f"Shab-e Yalda {year}"
+    elif wanted in OCCASIONS["suri"]:
+        year = current_year if greet.chaharshanbe_suri(current_year) >= today else current_year + 1
+        date, title = greet.chaharshanbe_suri(year), f"Chaharshanbe Suri {year}"
+    else:
+        try:
+            date = formatting.parse_date(target, today)
+            title = ""
+        except ValueError:
+            matches = [reminder for reminder in events.load()[0] if wanted in reminder.title.lower()]
+            if not matches:
+                raise UsageError(
+                    f"{target!r} is not a date, an occasion (nowruz, yalda, chaharshanbe suri) or one of your events"
+                ) from None
+            if len(matches) > 1:
+                names = ", ".join(reminder.title for reminder in matches)
+                raise UsageError(f"{target!r} could be: {names}") from None
+            following = matches[0].next_date(today)
+            if following is None:
+                raise UsageError(f"{matches[0].title!r} has passed") from None
+            date, title = following, matches[0].label(following)
+    counted = _working_days(context.data, today, date)
+    lines = render.until_view(title, date, now, paint, counted[0] if counted else None, tahvil)
+    if counted and counted[1]:
+        years = ", ".join(str(year) for year in counted[1])
+        lines.append(
+            paint(f"Working days of {years} count the fixed holidays only (no official calendar yet).", "note")
+        )
+    return "\n".join(lines)
+
+
+def run_age(context: Context) -> str:
+    born = _date(context.options.birthday, context.today)
+    if born > context.today:
+        raise UsageError("the birthday is in the future")
+    return "\n".join(render.age_view(born, context.today, context.paint))
+
+
+def run_nowruz(context: Context) -> str:
+    from . import astro
+
+    options, now = context.options, context.now
+    if options.year:
+        year = _year(options.year, 0)
+        moment = astro.tahvil(year)
+    else:
+        found = astro.next_tahvil(now)
+        if found is None:
+            raise UsageError("there is no Nowruz left in the calendar of tir")
+        year, moment = found
+    return "\n".join(render.nowruz_view(year, astro.to_minute(moment), now, context.paint))
+
+
+def run_config(context: Context) -> str:
+    options, paint = context.options, context.paint
+    if options.path:
+        return str(config.config_file())
+    if options.key is None:
+        saved = config.load()
+        rows = []
+        for item in config.SETTINGS:
+            value, origin = config.get(item.key), ("set" if item.key in saved else "default")
+            if item.key == "city" and os.environ.get("TIR_CITY"):
+                value, origin = os.environ["TIR_CITY"], "TIR_CITY"
+            choices = f": {', '.join(item.choices)}" if item.choices and item.choices != ("on", "off") else ""
+            rows.append((item.key, value, origin, item.help + choices))
+        return "\n".join(render.settings_view(rows, str(config.config_file()), paint))
+    try:
+        item = config.setting(options.key)
+    except KeyError as error:
+        raise UsageError(str(error.args[0])) from None
+    if options.unset:
+        config.save(item.key, None)
+        return f"{item.key} is back to its default: {item.default}"
+    if options.value is None:
+        return config.get(item.key)
+    try:
+        path = config.save(item.key, options.value)
+    except ValueError as error:
+        raise UsageError(str(error)) from None
+    message = f"{item.key} = {config.get(item.key)}  (saved in {path})"
+    if item.key == "city" and os.environ.get("TIR_CITY"):
+        message += "\nThe TIR_CITY environment variable is set too, and it comes first."
+    return message
+
+
+def run_doctor(context: Context) -> str:
+    from . import doctor
+
+    return "\n".join(doctor.report(context.today, context.paint, context.options.offline))
 
 
 COMMANDS: dict[str | None, Callable[[Context], str]] = {
@@ -410,11 +871,27 @@ COMMANDS: dict[str | None, Callable[[Context], str]] = {
     "oghat": run_azan,
     "live": run_live,
     "watch": run_live,
+    "greet": run_greet,
+    "hello": run_greet,
+    "setup": run_setup,
+    "events": run_events,
+    "event": run_events,
+    "reminders": run_events,
+    "until": run_until,
+    "countdown": run_until,
+    "age": run_age,
+    "nowruz": run_nowruz,
+    "tahvil": run_nowruz,
+    "config": run_config,
+    "settings": run_config,
+    "doctor": run_doctor,
 }
 
 
 def send_notifications(snapshot: Snapshot, quote: bool, holiday: bool) -> list[str]:
     """Shows the notifications; returns the warnings to print."""
+    from . import notify
+
     messages = []
     if quote:
         messages.append(notify.quote_notification(snapshot))
@@ -427,17 +904,8 @@ def send_notifications(snapshot: Snapshot, quote: bool, holiday: bool) -> list[s
         try:
             notify.notify(title, text, notify.display_time_ms(text))
         except notify.NotificationError as error:
-            return [f"Notification skipped: {error} (use -q and -H to turn notifications off)."]
+            return [f"Notification skipped: {error} (use -q and -H, or tir config notifications off)."]
     return []
-
-
-def _prepare_output() -> None:
-    # Never fail on characters that the output encoding cannot represent.
-    for stream in (sys.stdout, sys.stderr):
-        reconfigure = getattr(stream, "reconfigure", None)
-        if reconfigure is not None:
-            with contextlib.suppress(ValueError, OSError):
-                reconfigure(errors="replace")
 
 
 def main(
@@ -451,9 +919,10 @@ def main(
         print(ABOUT)
         return 0
 
-    _prepare_output()
+    prepare_output()
     now = now or datetime.datetime.now()
-    paint = painter(options.color and not (options.json or options.format), not options.ascii)
+    plain = options.json or options.format or (options.command in ("events", "event", "reminders") and options.ics)
+    paint = painter(options.color and not plain, not options.ascii)
     data = Data(now.date(), offline=options.offline, refresh=options.update_cache)
     context = Context(options, data, paint, now)
     try:
@@ -462,7 +931,7 @@ def main(
             print(paint(warning, "note"), file=sys.stderr)
         if output:
             print(output)
-        if options.command is None and not (options.json or options.format):
+        if options.command is None and not (options.json or options.format) and config.is_on("notifications"):
             for warning in send_notifications(data.snapshot(), options.quote, options.holidays):
                 print(paint(warning, "note"), file=sys.stderr)
         sys.stdout.flush()

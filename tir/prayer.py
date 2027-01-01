@@ -116,8 +116,10 @@ def find_city(text: str) -> City:
 
 
 def default_city() -> City:
-    """The city in the TIR_CITY environment variable, or Tehran."""
-    return find_city(os.environ.get("TIR_CITY") or DEFAULT_CITY)
+    """The city in the TIR_CITY environment variable, else the one of `tir config city`, else Tehran."""
+    from . import config
+
+    return find_city(os.environ.get("TIR_CITY") or config.get("city"))
 
 
 def label(key: str, persian: bool = False) -> str:

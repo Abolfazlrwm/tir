@@ -121,6 +121,36 @@ def date_info(date: datetime.date) -> DateInfo:
     return DateInfo(year, month, day, saturday_based_weekday(date))
 
 
+def difference(start: datetime.date, end: datetime.date) -> tuple[int, int, int]:
+    """Whole years, months and days from ``start`` to ``end`` in the Jalali calendar."""
+    if end < start:
+        raise ValueError("the end is before the start")
+    start_year, start_month, start_day = from_gregorian(start)
+    end_year, end_month, end_day = from_gregorian(end)
+    years, months, days = end_year - start_year, end_month - start_month, end_day - start_day
+    if days < 0:
+        months -= 1
+        previous_year, previous_month = (end_year, end_month - 1) if end_month > 1 else (end_year - 1, 12)
+        days += month_length(previous_year, previous_month)
+    if months < 0:
+        years -= 1
+        months += 12
+    return years, months, days
+
+
+def next_anniversary(date: datetime.date, today: datetime.date) -> datetime.date | None:
+    """The next Jalali anniversary of ``date`` from today on; 30 Esfand falls on 29 Esfand."""
+    _, month, day = from_gregorian(date)
+    year = from_gregorian(today)[0]
+    for candidate_year in (year, year + 1):
+        if candidate_year > MAX_YEAR:
+            return None
+        candidate = to_gregorian(candidate_year, month, min(day, month_length(candidate_year, month)))
+        if candidate >= today:
+            return candidate
+    return None
+
+
 def _month_pairs(dates: list[datetime.date]) -> list[list[int]]:
     pairs: list[list[int]] = []
     for date in dates:
