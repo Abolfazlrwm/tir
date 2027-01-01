@@ -24,11 +24,14 @@ powered by [time.ir](https://www.time.ir).
 ## Features
 
 - **Today at a glance**: the Jalali, Gregorian and Hijri (Qamari) dates, this month with its
-  official holidays, a year progress bar, and countdowns to Nowruz and to the next holiday.
+  official holidays, a year progress bar, and countdowns to Nowruz, the next holiday and the next azan.
+- **A live dashboard**: `tir live` shows a big clock that ticks every second, with the month and
+  countdowns to the next azan, the next holiday and Nowruz.
 - **Official data from time.ir**: holidays (the lunar ones too), the official Hijri date of
   every day of the year, the events of each day and the quote of the day.
 - **Any month, any year**: `tir cal bahman`, `tir cal 1 1406`, `tir year`.
-- **Holidays with a countdown**: `tir holidays`, in English or with the Persian titles of time.ir.
+- **Holidays with a countdown**: `tir holidays`, in English or with the Persian titles of time.ir,
+  and `tir holidays --ics` for Google Calendar, Outlook or your phone.
 - **Date conversion**: `tir convert 1405/12/29`, `tir convert 2027-03-21`, `tir convert +100`,
   Persian digits included.
 - **Prayer times** (Oghat-e Shar'i) of the province capitals and other cities: `tir azan shiraz`,
@@ -38,16 +41,19 @@ powered by [time.ir](https://www.time.ir).
 - **Desktop notifications** for the quote of the day and upcoming holidays on Linux, macOS
   and Windows.
 - **Works offline** with an exact Jalali calendar when time.ir cannot be reached.
-- **No dependencies**: Python 3.10+ only. Typed, linted and tested on Linux, macOS and Windows.
+- **No dependencies**: Python 3.10+ only, or the standalone Windows executable of each release.
+  Typed, linted and tested on Linux, macOS and Windows.
 
 <table>
-<tr><th><code>tir year</code></th><th><code>tir convert</code> and <code>tir azan</code></th></tr>
+<tr><th><code>tir live</code></th><th><code>tir year</code></th></tr>
 <tr>
+<td width="50%"><img src="docs/live.svg" alt="the live dashboard: a big clock, the month and countdowns" width="100%"></td>
 <td width="50%"><img src="docs/year.svg" alt="the twelve months of 1405" width="100%"></td>
-<td width="50%">
-<img src="docs/convert.svg" alt="a date in the three calendars" width="62%"><br><br>
-<img src="docs/azan.svg" alt="the prayer times of Shiraz" width="100%">
-</td>
+</tr>
+<tr><th><code>tir convert 1405/12/29</code></th><th><code>tir azan shiraz</code></th></tr>
+<tr>
+<td><img src="docs/convert.svg" alt="a date in the three calendars" width="62%"></td>
+<td><img src="docs/azan.svg" alt="the prayer times of Shiraz" width="100%"></td>
 </tr>
 <tr><th colspan="2"><code>tir holidays</code></th></tr>
 <tr><td colspan="2"><img src="docs/holidays.svg" alt="the official holidays of 1405 with a countdown" width="100%"></td></tr>
@@ -73,8 +79,9 @@ Without Git:
 python -m pip install https://github.com/Abolfazlrwm/tir/archive/refs/heads/main.zip
 ```
 
-Each [release](https://github.com/Abolfazlrwm/tir/releases/latest) also has a wheel to download and install with
-`python -m pip install tir-*.whl`.
+Each [release](https://github.com/Abolfazlrwm/tir/releases/latest) also has a wheel to install with
+`python -m pip install tir-*.whl`, and **a standalone Windows executable**
+(`tir-*-windows-x64.exe`) for computers without Python: rename it to `tir.exe` and run it in a terminal.
 
 Then run `tir`. If the command is not found after a pip install, the `Scripts` (or `bin`)
 folder of Python is not on your `PATH`; `python -m tir` always works.
@@ -84,19 +91,21 @@ Upgrade with `pipx upgrade tir`, remove with `pipx uninstall tir` (or `python -m
 
 | Command | Shows |
 | --- | --- |
-| `tir` | today: the dates, this month, the year progress and the next holiday |
+| `tir` | today: the dates, this month, the year progress, the next holiday and the next azan |
 | `tir cal [MONTH] [YEAR]` | a month: `tir cal 11`, `tir cal bahman`, `tir cal 1 1406` (`-e` lists its events) |
 | `tir year [YEAR]` | the twelve months of a year |
 | `tir holidays [YEAR]` | the official holidays, with a countdown (`--fa` for the Persian titles) |
+| `tir holidays --ics FILE` | the holidays as an iCalendar file for Google Calendar, Outlook or a phone |
 | `tir convert DATE` | a date in the three calendars: `1405/10/10`, `2026-12-31`, `today`, `tomorrow`, `+N` |
 | `tir azan [CITY]` | the prayer times of a city (`--list` for the cities, `-d` for another day) |
+| `tir live [CITY]` | a live dashboard: a big clock and countdowns, updated every second (Ctrl+C quits) |
 
 Options of `tir` itself; the original `tir` had most of them, and they work the same way:
 
 | Option | Effect |
 | --- | --- |
 | `-s`, `-g`, `-l` | hide the solar (Jalali), Gregorian or lunar (Hijri) date |
-| `-t`, `-c`, `-i` | hide the time, the calendar, or the year progress and next holiday |
+| `-t`, `-c`, `-i` | hide the time, the calendar, or the year progress, next holiday and next azan |
 | `-e` | show today's events and occasions |
 | `-q`, `-H` | no notification of the quote, or of holidays tomorrow and the day after |
 | `--style modern\|classic\|compact` | the look of the calendar; `classic` is the original one |
@@ -132,6 +141,7 @@ Mab'ath
 | `{season}`, `{season_en}`, `{season_fa}` | `Zemestan`, `Winter`, `زمستان` |
 | `{doy}`, `{days_in_year}`, `{progress}`, `{nowruz}` | `286`, `365`, `78` (percent), `80` (days) |
 | `{time}`, `{hour}`, `{minute}` | `16:08` |
+| `{azan}`, `{azan_fa}`, `{azan_time}`, `{azan_in}`, `{city}` | the next azan in `TIR_CITY`: `Azan-e Zohr`, `اذان ظهر`, `11:39`, `4h 40m`, `Gonabad` |
 
 The data is cached for the day, so these calls are instant after the first one. A few ideas:
 
@@ -161,7 +171,7 @@ datetime.date(2026, 3, 21)
 
 | Environment variable | Effect |
 | --- | --- |
-| `TIR_CITY` | the default city of `tir azan`, e.g. `shiraz` or `شیراز` |
+| `TIR_CITY` | your city, for the next azan of `tir` and `tir live` and for `tir azan`: e.g. `gonabad` or `گناباد` |
 | `TIR_CACHE_DIR` | where the cache is kept |
 | `NO_COLOR` | no colors |
 | `FORCE_COLOR` | colors even when the output is not a terminal |

@@ -65,7 +65,8 @@ Then update `tir/timeir.py` and `tests/helpers.py`.
 1. Set the version (`YY.MM.DD`) in `tir/__init__.py`.
 2. Move the notes from "Unreleased" to the new version in `CHANGELOG.md`.
 3. Commit, then `git tag vYY.MM.DD && git push --follow-tags`. GitHub Actions builds the package
-   and publishes the release with the notes of the changelog.
+   and the Windows executable (`scripts/pyinstaller_entry.py`), and publishes the release with the
+   notes of the changelog. A second release on the same day adds a number: `YY.MM.DD.1`.
 
 ## Commit messages
 

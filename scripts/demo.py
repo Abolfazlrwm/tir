@@ -10,6 +10,7 @@ is installed; otherwise Pillow writes the GIF. Nothing here is part of the insta
 
 from __future__ import annotations
 
+import datetime
 import shutil
 import subprocess
 import sys
@@ -23,14 +24,21 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from screenshots import BACKGROUND, FOREGROUND, ROOT, capture, segments
 
-# (the command typed, the arguments run); notifications are off.
-SCENES: Sequence[tuple[str, Sequence[str]]] = (
-    ("tir", ("-q", "-H")),
-    ("tir holidays", ("holidays",)),
-    ("tir cal bahman --style compact", ("cal", "bahman", "--style", "compact")),
-    ("tir convert 1405/12/29", ("convert", "1405/12/29")),
-    ("tir azan shiraz", ("azan", "shiraz")),
-    ('tir -f "{date} {weekday_en} | Nowruz in {nowruz} days"', ("-f", "{date} {weekday_en} | Nowruz in {nowruz} days")),
+# (the command typed, the arguments run, frames to show the output, seconds of a live view);
+# notifications are off, and "live --once" draws one second of the dashboard.
+SCENES: Sequence[tuple[str, Sequence[str], int, int]] = (
+    ("tir", ("-q", "-H"), 48, 0),
+    ("tir live", ("live", "--once"), 0, 6),
+    ("tir holidays", ("holidays",), 44, 0),
+    ("tir cal bahman --style compact", ("cal", "bahman", "--style", "compact"), 30, 0),
+    ("tir convert 1405/12/29", ("convert", "1405/12/29"), 30, 0),
+    ("tir azan shiraz", ("azan", "shiraz"), 34, 0),
+    (
+        'tir -f "{date} {weekday_en} | Nowruz in {nowruz} days"',
+        ("-f", "{date} {weekday_en} | Nowruz in {nowruz} days"),
+        36,
+        0,
+    ),
 )
 FONT_SIZE = 15
 LINE_HEIGHT = 20
@@ -39,7 +47,6 @@ TITLE_BAR = 34
 FPS = 12
 TYPING_FRAMES_PER_CHARACTER = 1
 PAUSE_FRAMES = 5
-HOLD_FRAMES = (48, 44, 30, 30, 34, 36)  # how long each output stays, in frames
 FONT_FILES = (
     "C:/Windows/Fonts/CascadiaMono.ttf",
     "C:/Windows/Fonts/consola.ttf",
@@ -64,6 +71,8 @@ BOX_ARMS = {
     "╯": "lu",
 }
 ROUNDED = {"╭", "╮", "╰", "╯"}
+# Block elements fill their cell, or its top or bottom half.
+BLOCKS = {"█": (0.0, 1.0), "▀": (0.0, 0.5), "▄": (0.5, 1.0)}
 
 
 def _font(bold: bool) -> ImageFont.FreeTypeFont:
@@ -144,12 +153,26 @@ class Terminal:
                     draw.rectangle((x, y, x + len(piece.text) * CELL, y + LINE_HEIGHT - 1), fill=piece.background)
                 color = piece.color or FOREGROUND
                 fill = _dim(color) if piece.dim else _rgb(color)
-                text = "".join(" " if character in BOX_ARMS else character for character in piece.text)
+                text = "".join(
+                    " " if character in BOX_ARMS or character in BLOCKS else character for character in piece.text
+                )
                 if text.strip():
                     draw.text((x, y + 2), text, fill=fill, font=BOLD if piece.bold else REGULAR)
                 for offset, character in enumerate(piece.text):
                     if character in BOX_ARMS:
                         self._box(draw, character, x + offset * CELL, y, fill)
+                    elif character in BLOCKS:
+                        top, bottom = BLOCKS[character]
+                        left = x + offset * CELL
+                        draw.rectangle(
+                            (
+                                round(left),
+                                round(y + top * LINE_HEIGHT),
+                                round(left + CELL) - 1,
+                                round(y + bottom * LINE_HEIGHT) - 1,
+                            ),
+                            fill=fill,
+                        )
                 column += len(piece.text)
         if cursor is not None:
             column, row = cursor
@@ -163,20 +186,29 @@ def _prompt(text: str) -> str:
 
 
 def frames() -> list[Image.Image]:
-    outputs = [capture(arguments).rstrip("\n").split("\n") for _, arguments in SCENES]
-    plain = [[segment.text for segment in segments(line)] for output in outputs for line in output]
-    columns = max(max(len("".join(parts)) for parts in plain), max(len(command) for command, _ in SCENES) + 2) + 1
-    rows = max(len(output) for output in outputs) + 3  # the command, its output, a blank line and a prompt
+    now = datetime.datetime.now().replace(microsecond=0)
+    outputs: list[list[list[str]]] = []  # for each scene, one screen per second (one for most)
+    for _, arguments, _, seconds in SCENES:
+        moments = [now + datetime.timedelta(seconds=second) for second in range(max(1, seconds))]
+        outputs.append([capture(arguments, moment).rstrip("\n").split("\n") for moment in moments])
+    lines = [line for screens in outputs for screen in screens for line in screen]
+    widths = [len("".join(segment.text for segment in segments(line))) for line in lines]
+    columns = max(max(widths), max(len(command) for command, *_ in SCENES) + 2) + 1
+    rows = max(len(screen) for screens in outputs for screen in screens) + 3  # command, output, blank, prompt
     terminal = Terminal(columns, rows)
     images: list[Image.Image] = []
     start = 0  # the first frame that shows the output of the first command
-    for (command, _), output, hold in zip(SCENES, outputs, HOLD_FRAMES, strict=True):
+    for (command, _, hold, seconds), screens in zip(SCENES, outputs, strict=True):
         for length in range(len(command) + 1):
             for _ in range(TYPING_FRAMES_PER_CHARACTER):
                 images.append(terminal.frame([_prompt(command[:length])], cursor=(2 + length, 0)))
         images += [terminal.frame([_prompt(command)], cursor=(2 + len(command), 0))] * PAUSE_FRAMES
-        screen = [_prompt(command), *output, "", _prompt("")]
         start = start or len(images)
+        if seconds:  # a live view: the screen is cleared and redrawn every second
+            for screen in screens:
+                images += [terminal.frame(screen)] * FPS
+            continue
+        screen = [_prompt(command), *screens[0], "", _prompt("")]
         images += [terminal.frame(screen, cursor=(2, len(screen) - 1))] * hold
     # Begin with the calendar on screen, so that the first frame (and any still preview) shows it.
     return images[start:] + images[:start]

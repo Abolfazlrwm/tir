@@ -9,6 +9,7 @@ drawn as SVG text on a terminal window. Nothing here is part of the installed pa
 from __future__ import annotations
 
 import contextlib
+import datetime
 import html
 import io
 import os
@@ -59,11 +60,14 @@ SCREENS: Sequence[tuple[str, str, Sequence[str]]] = (
     ("holidays", "tir holidays", ("holidays",)),
     ("convert", "tir convert 1405/12/29", ("convert", "1405/12/29")),
     ("azan", "tir azan shiraz", ("azan", "shiraz")),
+    ("live", "tir live", ("live", "--once")),
 )
 
 _ESCAPE = re.compile(r"\033\[([0-9;]*)m")
 _WORD = re.compile(r"\S+")
 _RIGHT_TO_LEFT = re.compile("[\u0590-\u08ff\ufb1d-\ufefc]")
+# Block elements fill their cell, or its top or bottom half, as terminals draw them.
+_BLOCKS = {"█": (0.0, 1.0), "▀": (0.0, 0.5), "▄": (0.5, 1.0)}
 
 
 @dataclass
@@ -108,13 +112,13 @@ def segments(line: str) -> list[Segment]:
     return result
 
 
-def capture(arguments: Sequence[str]) -> str:
-    """The colored output of tir with these arguments."""
+def capture(arguments: Sequence[str], now: datetime.datetime | None = None) -> str:
+    """The colored output of tir with these arguments (at ``now``)."""
     buffer = io.BytesIO()
     stream = io.TextIOWrapper(buffer, encoding="utf-8")
     os.environ["FORCE_COLOR"] = "1"
     with contextlib.redirect_stdout(stream), contextlib.redirect_stderr(io.StringIO()):
-        cli.main(list(arguments))
+        cli.main(list(arguments), now=now)
         stream.flush()
     return buffer.getvalue().decode("utf-8")
 
@@ -162,7 +166,16 @@ def svg(command: str, output: str) -> str:
                 end = PADDING + (column + len(piece.text.rstrip())) * CHAR_WIDTH
                 parts.append(_text(piece, end, baseline, piece.text.strip(), anchor="end"))
             else:
-                for word in _WORD.finditer(piece.text):
+                for offset, character in enumerate(piece.text):
+                    if character in _BLOCKS:
+                        top, bottom = _BLOCKS[character]
+                        parts.append(
+                            f'<rect x="{x + offset * CHAR_WIDTH:.1f}" y="{y + 2 + top * LINE_HEIGHT:.1f}" '
+                            f'width="{CHAR_WIDTH + 0.6:.1f}" height="{(bottom - top) * LINE_HEIGHT + 0.6:.1f}" '
+                            f'fill="{piece.color or FOREGROUND}"/>'
+                        )
+                text = "".join(" " if character in _BLOCKS else character for character in piece.text)
+                for word in _WORD.finditer(text):
                     word_x = PADDING + (column + word.start()) * CHAR_WIDTH
                     parts.append(_text(piece, word_x, baseline, word.group()))
             column += length

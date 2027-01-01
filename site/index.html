@@ -73,10 +73,14 @@
           <p>The Jalali, Gregorian and Hijri dates, this month with its holidays, the year's progress and the days to Nowruz and the next holiday.</p></article>
         <article class="card"><span class="icon">🏛️</span><h3>Official data</h3>
           <p>Holidays (the lunar ones too) and the official Hijri date of every day of the year, from the yearly calendar of time.ir.</p></article>
+        <article class="card featured"><span class="icon">⏱️</span><h3>Live dashboard</h3>
+          <p><code>tir live</code>: a big clock that ticks every second, with the month and countdowns to the next azan, the next holiday and Nowruz.</p></article>
         <article class="card"><span class="icon">🗓️</span><h3>Any month, any year</h3>
           <p><code>tir cal bahman</code>, <code>tir cal 1 1406</code> and the whole year with <code>tir year</code>.</p></article>
         <article class="card"><span class="icon">🎉</span><h3>Holiday countdown</h3>
           <p><code>tir holidays</code> lists the official holidays with the days left, in English or with the Persian titles.</p></article>
+        <article class="card"><span class="icon">📆</span><h3>Calendar export</h3>
+          <p><code>tir holidays --ics</code> writes the holidays as an iCalendar file for Google Calendar, Outlook or your phone.</p></article>
         <article class="card"><span class="icon">🔁</span><h3>Date conversion</h3>
           <p><code>tir convert 1405/12/29</code>, <code>2027-03-21</code>, <code>tomorrow</code> or <code>+100</code>; Persian digits work too.</p></article>
         <article class="card"><span class="icon">🕌</span><h3>Prayer times</h3>
@@ -87,6 +91,8 @@
           <p>The quote of the day and upcoming holidays as desktop notifications on Linux, macOS and Windows.</p></article>
         <article class="card"><span class="icon">📴</span><h3>Works offline</h3>
           <p>An exact Jalali calendar from 1831 to 2255 when time.ir cannot be reached. No dependencies, Python 3.10+.</p></article>
+        <article class="card"><span class="icon">🪟</span><h3>Windows app</h3>
+          <p>Every release has a standalone <code>tir.exe</code> for Windows computers without Python.</p></article>
       </div>
     </div>
   </section>
@@ -95,6 +101,7 @@
     <div class="container">
       <h2>See it in action</h2>
       <div class="gallery">
+        <figure class="wide"><img src="live.svg" alt="tir live: a big clock, the month and countdowns" loading="lazy" class="live-shot"><figcaption><code>tir live</code></figcaption></figure>
         <figure><img src="year.svg" alt="tir year: the twelve months of 1405" loading="lazy"><figcaption><code>tir year</code></figcaption></figure>
         <figure class="stack">
           <div><img src="convert.svg" alt="tir convert: a date in three calendars" loading="lazy"><figcaption><code>tir convert 1405/12/29</code></figcaption></div>
@@ -116,6 +123,9 @@
       <p>On Windows, <code>py</code> works in place of <code>python</code>. Without Git, install the wheel of the
         <a href="https://github.com/Abolfazlrwm/tir/releases/latest">latest release</a>.
         If <code>tir</code> is not found afterwards, <code>python -m tir</code> always works.</p>
+      <h3>On Windows, without Python</h3>
+      <p>Download <code>tir-…-windows-x64.exe</code> from the <a href="https://github.com/Abolfazlrwm/tir/releases/latest">latest release</a>,
+        rename it to <code>tir.exe</code> and run it in Windows Terminal. Set your city once with <code>setx TIR_CITY gonabad</code>.</p>
     </div>
   </section>
 
@@ -126,12 +136,14 @@
         <table>
           <thead><tr><th>Command</th><th>Shows</th></tr></thead>
           <tbody>
-            <tr><td><code>tir</code></td><td>today: the dates, this month, the year progress and the next holiday</td></tr>
+            <tr><td><code>tir</code></td><td>today: the dates, this month, the year progress, the next holiday and the next azan</td></tr>
             <tr><td><code>tir cal [MONTH] [YEAR]</code></td><td>a month: <code>tir cal 11</code>, <code>tir cal bahman</code>, <code>tir cal 1 1406</code></td></tr>
             <tr><td><code>tir year [YEAR]</code></td><td>the twelve months of a year</td></tr>
             <tr><td><code>tir holidays [YEAR]</code></td><td>the official holidays with a countdown (<code>--fa</code> for Persian titles)</td></tr>
             <tr><td><code>tir convert DATE</code></td><td>a date in three calendars: <code>1405/10/10</code>, <code>2026-12-31</code>, <code>+N</code></td></tr>
             <tr><td><code>tir azan [CITY]</code></td><td>prayer times (<code>--list</code> for the cities, <code>-d</code> for another day)</td></tr>
+            <tr><td><code>tir live [CITY]</code></td><td>a live dashboard with a big clock and countdowns (Ctrl+C quits)</td></tr>
+            <tr><td><code>tir holidays --ics FILE</code></td><td>the holidays for Google Calendar, Outlook or a phone</td></tr>
           </tbody>
         </table>
       </div>
@@ -172,7 +184,9 @@ Mab'ath
         <li><code dir="ltr">tir year</code> دوازده ماه سال</li>
         <li><code dir="ltr">tir holidays --fa</code> تعطیلات رسمی با شمارش معکوس و عنوان فارسی</li>
         <li><code dir="ltr">tir convert 1405/12/29</code> تبدیل تاریخ</li>
-        <li><code dir="ltr">tir azan شیراز</code> اوقات شرعی</li>
+        <li><code dir="ltr">tir azan گناباد</code> اوقات شرعی</li>
+        <li><code dir="ltr">tir live</code> داشبورد زنده با ساعت بزرگ و شمارش معکوس تا اذان و تعطیلی</li>
+        <li><code dir="ltr">tir holidays --ics holidays.ics</code> تعطیلات برای تقویم گوشی و Google Calendar</li>
       </ul>
       <p><a href="https://github.com/Abolfazlrwm/tir/blob/main/README.fa.md">راهنمای کامل فارسی در گیت‌هاب</a></p>
     </div>
