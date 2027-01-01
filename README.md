@@ -31,7 +31,8 @@ powered by [time.ir](https://www.time.ir).
 - **Holidays with a countdown**: `tir holidays`, in English or with the Persian titles of time.ir.
 - **Date conversion**: `tir convert 1405/12/29`, `tir convert 2027-03-21`, `tir convert +100`,
   Persian digits included.
-- **Prayer times** (Oghat-e Shar'i) of the 31 province capitals: `tir azan shiraz`.
+- **Prayer times** (Oghat-e Shar'i) of the province capitals and other cities: `tir azan shiraz`,
+  `tir azan gonabad`.
 - **Made for scripts**: `--json` and `--format` for status bars, prompts and widgets, with
   Persian names and digits.
 - **Desktop notifications** for the quote of the day and upcoming holidays on Linux, macOS
@@ -69,7 +70,7 @@ python -m pip install git+https://github.com/Abolfazlrwm/tir
 Without Git, install the wheel of the [latest release](https://github.com/Abolfazlrwm/tir/releases/latest):
 
 ```sh
-python -m pip install https://github.com/Abolfazlrwm/tir/releases/download/v26.12.31/tir-26.12.31-py3-none-any.whl
+python -m pip install https://github.com/Abolfazlrwm/tir/releases/download/v27.01.01/tir-27.01.01-py3-none-any.whl
 ```
 
 Then run `tir`. If the command is not found after a pip install, the `Scripts` (or `bin`)

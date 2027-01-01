@@ -21,7 +21,7 @@
 - **هر ماه و هر سال**: ‏`tir cal bahman`، ‏`tir cal 1 1406`، ‏`tir year`.
 - **فهرست تعطیلات با شمارش معکوس**: ‏`tir holidays` (با ‎`--fa`‎ عنوان‌های فارسی time.ir).
 - **تبدیل تاریخ**: ‏`tir convert 1405/12/29`، ‏`tir convert 2027-03-21`، ‏`tir convert +100`؛ رقم فارسی هم قبول است.
-- **اوقات شرعی** ۳۱ مرکز استان: ‏`tir azan shiraz` یا ‏`tir azan شیراز`.
+- **اوقات شرعی** مراکز استان‌ها و شهرهای دیگر: ‏`tir azan shiraz` یا ‏`tir azan گناباد`.
 - **مناسب اسکریپت‌ها**: ‎`--json`‎ و ‎`--format`‎ برای نوار وضعیت و ویجت‌ها، با نام‌ها و رقم‌های فارسی.
 - **اعلان دسکتاپ** برای سخن روز و تعطیلات پیش رو در لینوکس، مک و ویندوز.
 - **کار بدون اینترنت** با تقویم شمسی دقیق، وقتی time.ir در دسترس نیست.
@@ -54,7 +54,7 @@ python -m pip install git+https://github.com/Abolfazlrwm/tir
 </div>
 
 ```sh
-python -m pip install https://github.com/Abolfazlrwm/tir/releases/download/v26.12.31/tir-26.12.31-py3-none-any.whl
+python -m pip install https://github.com/Abolfazlrwm/tir/releases/download/v27.01.01/tir-27.01.01-py3-none-any.whl
 ```
 
 <div dir="rtl">

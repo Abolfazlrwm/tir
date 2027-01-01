@@ -19,6 +19,10 @@ def minutes(text):
     return hour * 60 + minute
 
 
+# Gonabad on 11 Dey 1405 (2027-01-01), method of the Institute of Geophysics (date-converter.com).
+REFERENCE_GONABAD = {"fajr": "05:13", "sunrise": "06:42", "dhuhr": "11:39", "maghrib": "16:56"}
+
+
 class ComputeTest(unittest.TestCase):
     def test_tehran_is_within_a_minute_of_time_ir(self):
         computed = prayer.compute(prayer.find_city("tehran"), datetime.date(2026, 12, 31))
@@ -26,6 +30,12 @@ class ComputeTest(unittest.TestCase):
         for name, official in OFFICIAL_TEHRAN.items():
             with self.subTest(name=name):
                 self.assertLessEqual(abs(minutes(computed.times[name]) - minutes(official)), 1)
+
+    def test_gonabad_matches_the_reference(self):
+        computed = prayer.compute(prayer.find_city("gonabad"), datetime.date(2027, 1, 1))
+        for name, expected in REFERENCE_GONABAD.items():
+            with self.subTest(name=name):
+                self.assertLessEqual(abs(minutes(computed.times[name]) - minutes(expected)), 1)
 
     def test_times_are_in_order_all_year(self):
         city = prayer.find_city("mashhad")
@@ -61,6 +71,8 @@ class CityTest(unittest.TestCase):
         self.assertEqual(prayer.find_city("bandar abbas").key, "bandar-abbas")
         self.assertEqual(prayer.find_city("mash").key, "mashhad")
         self.assertEqual(prayer.find_city("خرم آباد").key, "khorramabad")
+        self.assertEqual(prayer.find_city("Gonabad").key, "gonabad")
+        self.assertEqual(prayer.find_city("گناباد").key, "gonabad")
 
     def test_ambiguous_and_unknown(self):
         with self.assertRaises(LookupError):
@@ -70,9 +82,9 @@ class CityTest(unittest.TestCase):
         with self.assertRaises(LookupError):
             prayer.find_city("  ")
 
-    def test_all_capitals(self):
-        self.assertEqual(len(prayer.CITIES), 31)
-        self.assertEqual(len({city.key for city in prayer.CITIES}), 31)
+    def test_all_cities(self):
+        self.assertEqual(len(prayer.CITIES), 32)  # the 31 province capitals and Gonabad
+        self.assertEqual(len({city.key for city in prayer.CITIES}), 32)
         for city in prayer.CITIES:
             self.assertTrue(25 < city.latitude < 40 and 44 < city.longitude < 64, city)
 

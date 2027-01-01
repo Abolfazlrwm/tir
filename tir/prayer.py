@@ -42,7 +42,7 @@ class City:
     aliases: tuple[str, ...] = ()
 
 
-# The capitals of the 31 provinces (coordinates from GeoNames).
+# The capitals of the 31 provinces, then other cities (coordinates from GeoNames).
 CITIES: tuple[City, ...] = (
     City("tehran", "Tehran", "تهران", 35.6944, 51.4215),
     City("karaj", "Karaj", "کرج", 35.8327, 50.9916),
@@ -75,6 +75,7 @@ CITIES: tuple[City, ...] = (
     City("shahrekord", "Shahrekord", "شهرکرد", 32.3256, 50.8644, ("shahr-e kord",)),
     City("yasuj", "Yasuj", "یاسوج", 30.6667, 51.5833, ("yasouj",)),
     City("semnan", "Semnan", "سمنان", 35.5833, 53.3833),
+    City("gonabad", "Gonabad", "گناباد", 34.3529, 58.6837, ("gunabad",)),
 )
 
 

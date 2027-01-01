@@ -32,7 +32,7 @@ tir {__version__}: Iran's calendar in your terminal, powered by https://www.time
 
 Today's Jalali, Gregorian and Hijri dates, the calendar of any month with its official
 holidays, the whole year, a holiday countdown, date conversion and the prayer times of
-the capitals of the provinces. Works on Linux, macOS and Windows, with no dependencies.
+Iranian cities. Works on Linux, macOS and Windows, with no dependencies.
 
 Project page:  {__url__}
 Based on the original tir by Pouriya Jahanbakhsh: {__original_url__}
@@ -50,7 +50,7 @@ commands:
   tir year [YEAR]           the twelve months of a year
   tir holidays [YEAR]       the official holidays of a year, with a countdown
   tir convert DATE          1405/10/10 <-> 2026-12-31; also today, tomorrow, +10
-  tir azan [CITY]           prayer times (Oghat-e Shar'i) of the province capitals
+  tir azan [CITY]           prayer times (Oghat-e Shar'i) of Iranian cities
 
 examples:
   tir -q -H                 no desktop notifications
