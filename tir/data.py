@@ -40,6 +40,10 @@ class Data:
     def current_year(self) -> int:
         return jalali.from_gregorian(self.today)[0]
 
+    def warn(self, message: str) -> None:
+        """Keeps a warning to show (once)."""
+        self._warn(message)
+
     def _warn(self, message: str) -> None:
         with self._lock:
             if message not in self.warnings:
@@ -100,13 +104,15 @@ class Data:
             self._years[year] = calendar or jalali.year_calendar(year, self.today)
         return self._years[year]
 
-    def prefetch(self, snapshot: bool = True, year: bool = True) -> None:
-        """Loads today's data and this year's calendar at the same time."""
+    def prefetch(self, snapshot: bool = True, year: bool = True, prayer_times: bool = False) -> None:
+        """Loads today's data, this year's calendar and Tehran's prayer times at the same time."""
         jobs: list[Callable[[], Any]] = []
         if snapshot:
             jobs.append(self.snapshot)
         if year:
             jobs.append(self.year)
+        if prayer_times:
+            jobs.append(self.official_prayer_times)
         if len(jobs) < 2 or self.offline:
             for job in jobs:
                 job()
@@ -114,6 +120,15 @@ class Data:
         with ThreadPoolExecutor(max_workers=len(jobs)) as executor:
             for future in [executor.submit(job) for job in jobs]:
                 future.result()
+
+    def prayer_times(self, city: prayer.City, date: datetime.date | None = None) -> prayer.PrayerTimes:
+        """The prayer times of a city: the official ones of time.ir for Tehran today, or computed."""
+        date = date or self.today
+        if city.key == prayer.DEFAULT_CITY and date == self.today:
+            official = self.official_prayer_times()
+            if official is not None:
+                return official
+        return prayer.compute(city, date)
 
     def official_prayer_times(self) -> prayer.PrayerTimes | None:
         """Today's official prayer times of Tehran from time.ir, or None."""

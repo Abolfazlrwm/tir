@@ -10,6 +10,7 @@ import sys
 import traceback
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 
 from . import (
     __issues_url__,
@@ -18,7 +19,9 @@ from . import (
     __version__,
     formatting,
     holidays,
+    ics,
     jalali,
+    live,
     notify,
     prayer,
     render,
@@ -31,8 +34,8 @@ ABOUT = f"""\
 tir {__version__}: Iran's calendar in your terminal, powered by https://www.time.ir
 
 Today's Jalali, Gregorian and Hijri dates, the calendar of any month with its official
-holidays, the whole year, a holiday countdown, date conversion and the prayer times of
-Iranian cities. Works on Linux, macOS and Windows, with no dependencies.
+holidays, the whole year, a holiday countdown, date conversion, the prayer times of
+Iranian cities and a live dashboard. Works on Linux, macOS and Windows, with no dependencies.
 
 Project page:  {__url__}
 Based on the original tir by Pouriya Jahanbakhsh: {__original_url__}
@@ -51,6 +54,7 @@ commands:
   tir holidays [YEAR]       the official holidays of a year, with a countdown
   tir convert DATE          1405/10/10 <-> 2026-12-31; also today, tomorrow, +10
   tir azan [CITY]           prayer times (Oghat-e Shar'i) of Iranian cities
+  tir live [CITY]           a live dashboard with a big clock and countdowns
 
 examples:
   tir -q -H                 no desktop notifications
@@ -59,6 +63,8 @@ examples:
                             one line for a status bar: پنج‌شنبه ۱۰ دی
   tir --json                today's data for scripts
   tir azan shiraz           prayer times of Shiraz
+  tir holidays --ics holidays.ics
+                            the holidays for Google Calendar, Outlook or a phone
 
 Run "tir COMMAND -h" for the options of a command.
 """
@@ -107,7 +113,7 @@ def build_parser() -> argparse.ArgumentParser:
     add("-l", "--lunar", action="store_false", help="do not show the lunar Hijri (Qamari) date")
     add("-t", "--time", action="store_false", help="do not show the time")
     add("-c", "--calendar", action="store_false", help="do not show the calendar")
-    add("-i", "--info", action="store_false", help="do not show the year progress and the next holiday")
+    add("-i", "--info", action="store_false", help="do not show the year progress, the next holiday and azan")
     add("-e", "--events", action="store_true", help="show today's events and occasions")
     add("-q", "--quote", action="store_false", help="do not show the quote of the day as a notification")
     add("-H", "--holidays", action="store_false", help="do not notify when tomorrow or the day after is a holiday")
@@ -158,6 +164,13 @@ def build_parser() -> argparse.ArgumentParser:
         default=argparse.SUPPRESS,
         help="show the Persian titles of time.ir",
     )
+    holiday.add_argument(
+        "--ics",
+        nargs="?",
+        const="-",
+        metavar="FILE",
+        help="write the holidays as an iCalendar file for Google Calendar, Outlook or a phone (without FILE: print it)",
+    )
     _add_common_options(holiday, main=False)
 
     convert = commands.add_parser(
@@ -185,6 +198,17 @@ def build_parser() -> argparse.ArgumentParser:
         "--fa", dest="persian", action="store_true", default=argparse.SUPPRESS, help="Persian names of the prayer times"
     )
     _add_common_options(azan, main=False)
+
+    dashboard = commands.add_parser(
+        "live",
+        aliases=["watch"],
+        help="a live dashboard with a big clock",
+        description="A dashboard that updates every second: a big clock, today's dates, the month, and "
+        "countdowns to the next azan, the next holiday and Nowruz. Ctrl+C quits.",
+    )
+    dashboard.add_argument("city", nargs="?", help="city of the prayer times (default: $TIR_CITY or Tehran)")
+    dashboard.add_argument("--once", action="store_true", help="show the dashboard once and exit")
+    _add_common_options(dashboard, main=False)
     return parser
 
 
@@ -243,22 +267,40 @@ def _date(text: str, today: datetime.date) -> datetime.date:
         raise UsageError(str(error)) from None
 
 
+def _city(name: str | None) -> prayer.City:
+    try:
+        return prayer.find_city(name) if name else prayer.default_city()
+    except LookupError as error:
+        raise UsageError(str(error.args[0])) from None
+
+
 # Commands
 
 
 def run_today(context: Context) -> str:
     options, data, paint, now = context.options, context.data, context.paint, context.now
+    try:
+        city = prayer.default_city()
+    except LookupError as error:  # a mistake in TIR_CITY must not stop the calendar
+        data.warn(f"TIR_CITY: {error.args[0]}; showing the times of Tehran.")
+        city = prayer.find_city(prayer.DEFAULT_CITY)
+    tehran = city.key == prayer.DEFAULT_CITY
     if options.format:
-        snapshot = data.snapshot()
+        data.prefetch(snapshot=True, year=False, prayer_times=tehran)
         try:
-            return formatting.format_today(options.format, snapshot, now, options.persian_digits)
+            return formatting.format_today(
+                options.format, data.snapshot(), now, options.persian_digits, city, data.prayer_times(city)
+            )
         except ValueError as error:
             raise UsageError(str(error)) from None
-    data.prefetch(snapshot=True, year=options.json or options.info)
+    data.prefetch(
+        snapshot=True, year=options.json or options.info, prayer_times=tehran and (options.json or options.info)
+    )
     snapshot = data.snapshot()
     today = datetime.date(snapshot.gregorian.year, snapshot.gregorian.month, snapshot.gregorian.day)
     if options.json:
-        return formatting.to_json(snapshot, now, holidays.next_holiday(data.year(snapshot.solar.year), today))
+        next_holiday = holidays.next_holiday(data.year(snapshot.solar.year), today)
+        return formatting.to_json(snapshot, now, next_holiday, city, data.prayer_times(city))
 
     lines = render.date_lines(snapshot, paint, options.solar, options.gregorian, options.lunar)
     if options.time:
@@ -271,6 +313,8 @@ def run_today(context: Context) -> str:
         holiday_line = render.holiday_line(holidays.next_holiday(data.year(snapshot.solar.year), today), today, paint)
         if holiday_line:
             lines.append(holiday_line)
+        key, moment = prayer.next_azan(city, now, data.prayer_times(city))
+        lines.append(render.azan_line(key, moment, city.name, now, paint))
     if options.events:
         events = snapshot.calendar.events_on(snapshot.solar.day)
         lines += ([""] if lines else []) + render.event_lines(events, paint)
@@ -302,9 +346,19 @@ def run_year(context: Context) -> str:
 
 def run_holidays(context: Context) -> str:
     year = context.data.year(_year(context.options.year, context.data.current_year))
-    lines = render.holidays_view(
-        year, holidays.official_holidays(year), context.today, context.paint, context.options.persian
-    )
+    found = holidays.official_holidays(year)
+    target = getattr(context.options, "ics", None)
+    if target is not None:
+        document = ics.calendar(found, year.year, context.options.persian)
+        if target == "-":
+            return document.replace("\r\n", "\n").rstrip("\n")
+        path = Path(target)
+        try:
+            path.write_text(document, encoding="utf-8", newline="")
+        except OSError as error:
+            raise UsageError(f"could not write {path}: {error}") from None
+        return f"Wrote the {len(found)} official holidays of {year.year} to {path}"
+    lines = render.holidays_view(year, found, context.today, context.paint, context.options.persian)
     return "\n".join([*lines, "", render.footer_line(year.source, context.paint)])
 
 
@@ -323,14 +377,23 @@ def run_azan(context: Context) -> str:
     if options.list:
         return "\n".join(render.cities_view(paint))
     date = _date(options.date, context.today) if options.date else context.today
-    try:
-        city = prayer.find_city(options.city or os.environ.get("TIR_CITY") or "tehran")
-    except LookupError as error:
-        raise UsageError(str(error.args[0])) from None
-    times = context.data.official_prayer_times() if city.key == "tehran" and date == context.today else None
-    if times is None:
-        times = prayer.compute(city, date)
+    city = _city(options.city)
+    times = context.data.prayer_times(city, date)
     return "\n".join(render.prayer_view(times, context.now, paint, options.persian))
+
+
+def run_live(context: Context) -> str:
+    options, data = context.options, context.data
+    city = _city(options.city)
+    data.prefetch(snapshot=True, year=True, prayer_times=city.key == prayer.DEFAULT_CITY)
+    if options.once:
+        return "\n".join(live.frame(data, city, context.now, context.paint, data.prayer_times(city)))
+
+    def new_day(today: datetime.date) -> Data:
+        return Data(today, offline=data.offline)
+
+    live.run(data, city, context.paint, new_day)
+    return ""
 
 
 COMMANDS: dict[str | None, Callable[[Context], str]] = {
@@ -345,6 +408,8 @@ COMMANDS: dict[str | None, Callable[[Context], str]] = {
     "azan": run_azan,
     "prayer": run_azan,
     "oghat": run_azan,
+    "live": run_live,
+    "watch": run_live,
 }
 
 

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import datetime
 import math
+import os
 from dataclasses import dataclass
 
 PRAYERS: tuple[tuple[str, str, str], ...] = (
@@ -29,6 +30,8 @@ FAJR_ANGLE = 17.7
 MAGHRIB_ANGLE = 4.5
 SUNRISE_ANGLE = 0.833
 IRAN_UTC_OFFSET = 3.5
+AZANS = ("fajr", "dhuhr", "maghrib")  # the times of the call to prayer
+DEFAULT_CITY = "tehran"
 _END_OF_DAYLIGHT_SAVING = datetime.date(2022, 9, 22)
 
 
@@ -110,6 +113,19 @@ def find_city(text: str) -> City:
     if matches:
         raise LookupError("{!r} could be {}".format(text, ", ".join(city.name for city in matches)))
     raise LookupError(f"unknown city {text!r}; `tir azan --list` shows the cities")
+
+
+def default_city() -> City:
+    """The city in the TIR_CITY environment variable, or Tehran."""
+    return find_city(os.environ.get("TIR_CITY") or DEFAULT_CITY)
+
+
+def label(key: str, persian: bool = False) -> str:
+    """The name of a prayer time, e.g. "Azan-e Zohr" or "اذان ظهر"."""
+    for name, english, farsi in PRAYERS:
+        if name == key:
+            return farsi if persian else english
+    raise KeyError(key)
 
 
 def utc_offset(date: datetime.date) -> float:
@@ -232,8 +248,24 @@ def moments(times: PrayerTimes) -> list[tuple[str, datetime.datetime]]:
     return result
 
 
-def next_prayer(times: PrayerTimes, now: datetime.datetime) -> tuple[str, datetime.datetime] | None:
+def next_prayer(
+    times: PrayerTimes, now: datetime.datetime, only: tuple[str, ...] | None = None
+) -> tuple[str, datetime.datetime] | None:
+    """The first of the times (or of the ``only`` ones) after ``now``, or None."""
     for name, moment in moments(times):
-        if moment > now:
+        if moment > now and (only is None or name in only):
             return name, moment
     return None
+
+
+def next_azan(city: City, now: datetime.datetime, today: PrayerTimes | None = None) -> tuple[str, datetime.datetime]:
+    """The next call to prayer in a city, tomorrow's Fajr when today's are over.
+
+    ``today`` can give the times of today, e.g. the official ones of time.ir.
+    """
+    times = today if today is not None and today.date == now.date() else compute(city, now.date())
+    found = next_prayer(times, now, AZANS)
+    if found is not None:
+        return found
+    tomorrow = compute(city, now.date() + datetime.timedelta(days=1))
+    return next(item for item in moments(tomorrow) if item[0] == "fajr")

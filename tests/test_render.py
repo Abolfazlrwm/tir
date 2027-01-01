@@ -99,6 +99,16 @@ class InfoTest(unittest.TestCase):
         self.assertEqual(line, "Next holiday: 4-Shanbeh 16 Dey  ·  Mab'ath  ·  in 6 days")
         self.assertEqual(render.holiday_line(None, TODAY, PLAIN), "")
 
+    def test_next_azan(self):
+        moment = datetime.datetime(2026, 12, 31, 17, 20)
+        line = render.azan_line("maghrib", moment, "Tehran", NOW, PLAIN_UNICODE)
+        self.assertEqual(line, "Next azan:    Azan-e Maghreb 17:20  ·  in 1h 11m  ·  Tehran")
+
+    def test_duration(self):
+        self.assertEqual(render.duration(datetime.timedelta(hours=4, minutes=5, seconds=9)), "4h 05m")
+        self.assertEqual(render.duration(datetime.timedelta(minutes=5, seconds=9), seconds=True), "5m 09s")
+        self.assertEqual(render.duration(datetime.timedelta(seconds=-3)), "0m")
+
     def test_relative_days(self):
         self.assertEqual(
             [render.relative_days(days) for days in (-3, -1, 0, 1, 5)],

@@ -31,7 +31,7 @@ class CliTest(unittest.TestCase):
         for patch in patches:
             patch.start()
             self.addCleanup(patch.stop)
-        for name in ("NO_COLOR", "FORCE_COLOR"):
+        for name in ("NO_COLOR", "FORCE_COLOR", "TIR_CITY"):
             os.environ.pop(name, None)
 
     def run_tir(self, *arguments):
@@ -50,6 +50,18 @@ class CliTest(unittest.TestCase):
         self.assertIn("Next holiday: 4-Shanbeh 16 Dey", output)
         self.assertTrue(output.rstrip().endswith("Powered by https://www.time.ir"))
         self.assertEqual(notify.notify.call_count, 2)  # the quote, and Friday tomorrow
+
+    def test_next_azan(self):
+        _, output, _ = self.run_tir("-C", "-q", "-H")
+        self.assertIn("Next azan:    Azan-e Maghreb 17:20  |  in 1h 11m  |  Tehran", output)  # official
+        with mock.patch.dict(os.environ, {"TIR_CITY": "gonabad"}):
+            _, output, _ = self.run_tir("-C", "-q", "-H")
+        self.assertIn("Next azan:    Azan-e Maghreb 16:55  |  in 46m  |  Gonabad", output)
+        with mock.patch.dict(os.environ, {"TIR_CITY": "atlantis"}):
+            status, output, errors = self.run_tir("-C", "-q", "-H")
+        self.assertEqual(status, 0)
+        self.assertIn("TIR_CITY: unknown city 'atlantis'", errors)
+        self.assertIn("Tehran", output)
 
     def test_today_without_parts(self):
         _, output, _ = self.run_tir("-C", "-q", "-H", "-s", "-g", "-l", "-t", "-c", "-i")
@@ -116,6 +128,27 @@ class CliTest(unittest.TestCase):
         self.assertEqual((status, "unknown city" in errors), (2, True))
         _, output, _ = self.run_tir("azan", "--list", "-C")
         self.assertIn("Shiraz", output)
+
+    def test_live_once(self):
+        status, output, _ = self.run_tir("live", "--once", "-C", "--ascii")
+        self.assertEqual(status, 0)
+        self.assertIn("5-Shanbeh 10 Dey 1405", output)
+        self.assertIn("Next azan     Azan-e Maghreb 17:20", output)
+        self.assertIn("Ctrl+C to quit", output)
+        _, output, _ = self.run_tir("live", "mashhad", "--once", "-C")
+        self.assertIn("Mashhad", output)
+
+    def test_holidays_ics(self):
+        _, output, _ = self.run_tir("holidays", "--ics")
+        self.assertTrue(output.startswith("BEGIN:VCALENDAR\n"))
+        self.assertEqual(output.count("BEGIN:VEVENT"), 5)
+        target = os.path.join(self.directory.name, "holidays.ics")
+        _, output, _ = self.run_tir("holidays", "--ics", target)
+        self.assertIn("Wrote the 5 official holidays of 1405", output)
+        with open(target, "rb") as stream:
+            content = stream.read()
+        self.assertTrue(content.startswith(b"BEGIN:VCALENDAR\r\n"))
+        self.assertIn(b"SUMMARY:Mab'ath", content)
 
     def test_offline(self):
         _, output, errors = self.run_tir("-o", "-C", "-q", "-H")

@@ -7,7 +7,7 @@ import json
 import re
 from typing import Any
 
-from . import jalali
+from . import jalali, prayer, render
 from .holidays import Holiday
 from .model import (
     GREGORIAN_MONTHS,
@@ -55,6 +55,7 @@ FORMAT_FIELDS = {
     "doy, days_in_year, progress": "day of the year, its length and percent",
     "nowruz": "days until Nowruz",
     "time, hour, minute": "the current time",
+    "azan, azan_fa, azan_time, azan_in, city": "the next call to prayer in $TIR_CITY: Azan-e Zohr, 11:39, 4h 40m",
 }
 
 
@@ -82,8 +83,13 @@ def parse_date(text: str, today: datetime.date) -> datetime.date:
     return datetime.date(year, month, day)
 
 
-def fields(snapshot: Snapshot, now: datetime.datetime) -> dict[str, Any]:
-    """The values that --format can use."""
+def fields(
+    snapshot: Snapshot,
+    now: datetime.datetime,
+    city: prayer.City | None = None,
+    times: prayer.PrayerTimes | None = None,
+) -> dict[str, Any]:
+    """The values that --format can use; the next call to prayer is in ``city`` (today's ``times``)."""
     solar, gregorian, hijri = snapshot.solar, snapshot.gregorian, snapshot.hijri
     today = datetime.date(gregorian.year, gregorian.month, gregorian.day)
     day_of_year = jalali.day_of_year(solar.month, solar.day)
@@ -120,7 +126,23 @@ def fields(snapshot: Snapshot, now: datetime.datetime) -> dict[str, Any]:
         "time": now.strftime("%H:%M"),
         "hour": now.hour,
         "minute": now.minute,
+        "azan": "",
+        "azan_fa": "",
+        "azan_time": "",
+        "azan_in": "",
+        "city": "",
     }
+    if city is not None:
+        key, moment = prayer.next_azan(city, now, times)
+        values.update(
+            {
+                "azan": prayer.label(key),
+                "azan_fa": prayer.label(key, persian=True),
+                "azan_time": f"{moment:%H:%M}",
+                "azan_in": render.duration(moment - now),
+                "city": city.name,
+            }
+        )
     if hijri is not None:
         values.update(
             {
@@ -135,10 +157,17 @@ def fields(snapshot: Snapshot, now: datetime.datetime) -> dict[str, Any]:
     return values
 
 
-def format_today(template: str, snapshot: Snapshot, now: datetime.datetime, persian: bool = False) -> str:
+def format_today(
+    template: str,
+    snapshot: Snapshot,
+    now: datetime.datetime,
+    persian: bool = False,
+    city: prayer.City | None = None,
+    times: prayer.PrayerTimes | None = None,
+) -> str:
     """Fills a template such as "{weekday_fa} {jd} {jmonth_fa}"; raises ValueError on mistakes."""
     try:
-        text = template.format_map(fields(snapshot, now))
+        text = template.format_map(fields(snapshot, now, city, times))
     except KeyError as error:
         raise ValueError(
             "unknown field {{{}}} in the format; the fields are: {}".format(
@@ -154,6 +183,8 @@ def to_json(
     snapshot: Snapshot,
     now: datetime.datetime,
     next_holiday: Holiday | None = None,
+    city: prayer.City | None = None,
+    times: prayer.PrayerTimes | None = None,
 ) -> str:
     """Today's data as JSON."""
     values = fields(snapshot, now)
@@ -196,6 +227,7 @@ def to_json(
         "events": events,
         "days_to_nowruz": values["nowruz"] if values["nowruz"] != "" else None,
         "next_holiday": None,
+        "next_azan": None,
         "quote": {"text": snapshot.quote.text, "author": snapshot.quote.author} if snapshot.quote else None,
         "time": now.isoformat(timespec="seconds"),
     }
@@ -216,5 +248,15 @@ def to_json(
             "days_left": (date - today).days,
             "name": next_holiday.label(),
             "titles": list(next_holiday.titles),
+        }
+    if city is not None:
+        key, moment = prayer.next_azan(city, now, times)
+        data["next_azan"] = {
+            "name": prayer.label(key),
+            "name_fa": prayer.label(key, persian=True),
+            "time": moment.isoformat(timespec="minutes"),
+            "minutes_left": int((moment - now).total_seconds() // 60),
+            "city": city.name,
+            "city_fa": city.name_fa,
         }
     return json.dumps(data, ensure_ascii=False, indent=2)

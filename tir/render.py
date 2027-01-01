@@ -389,6 +389,21 @@ def holiday_line(holiday: Holiday | None, today: datetime.date, paint: Painter, 
     )
 
 
+def azan_line(
+    key: str, moment: datetime.datetime, city: str, now: datetime.datetime, paint: Painter, persian: bool = False
+) -> str:
+    """e.g. "Next azan:    Azan-e Zohr 11:39  ·  in 4h 40m  ·  Gonabad"."""
+    dot = paint.glyph("dot")
+    return "{} {}  {}  {}  {}  {}".format(
+        paint("Next azan:".ljust(len("Next holiday:")), "label"),
+        paint(f"{prayer.label(key, persian)} {moment:%H:%M}", "time"),
+        dot,
+        paint("in " + duration(moment - now), "accent"),
+        dot,
+        city,
+    )
+
+
 # Events
 
 
@@ -501,9 +516,13 @@ def convert_view(
 # Prayer times
 
 
-def _duration(delta: datetime.timedelta) -> str:
-    minutes = int(delta.total_seconds() // 60)
-    hours, minutes = divmod(minutes, 60)
+def duration(delta: datetime.timedelta, seconds: bool = False) -> str:
+    """e.g. "4h 40m", or "4h 40m 12s" with the seconds."""
+    total = max(0, int(delta.total_seconds()))
+    hours, rest = divmod(total, 3600)
+    minutes, rest = divmod(rest, 60)
+    if seconds:
+        return f"{hours}h {minutes:02d}m {rest:02d}s" if hours else f"{minutes}m {rest:02d}s"
     return f"{hours}h {minutes:02d}m" if hours else f"{minutes}m"
 
 
@@ -524,7 +543,7 @@ def prayer_view(times: prayer.PrayerTimes, now: datetime.datetime, paint: Painte
         row = "  {}  {}".format(paint(label, "label"), paint(times.times[key], "time"))
         if upcoming is not None and upcoming[0] == key:
             row += "  {} {}".format(
-                paint(paint.glyph("arrow") + " next", "accent"), paint("in " + _duration(upcoming[1] - now), "accent")
+                paint(paint.glyph("arrow") + " next", "accent"), paint("in " + duration(upcoming[1] - now), "accent")
             )
         lines.append(row)
     lines.append("")

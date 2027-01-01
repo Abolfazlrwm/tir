@@ -1,5 +1,7 @@
 import datetime
+import os
 import unittest
+from unittest import mock
 
 from tir import prayer
 
@@ -61,6 +63,37 @@ class ComputeTest(unittest.TestCase):
         self.assertEqual(prayer.clock(5.5), "05:30")
         self.assertEqual(prayer.clock(23.999), "00:00")
         self.assertEqual(prayer.clock(24.25), "00:15")
+
+
+class NextAzanTest(unittest.TestCase):
+    def setUp(self):
+        self.city = prayer.find_city("gonabad")
+
+    def test_today_and_tomorrow(self):
+        morning = datetime.datetime(2026, 12, 31, 7, 13, 5)
+        self.assertEqual(prayer.next_azan(self.city, morning), ("dhuhr", datetime.datetime(2026, 12, 31, 11, 38)))
+        evening = datetime.datetime(2026, 12, 31, 18, 0)
+        self.assertEqual(prayer.next_azan(self.city, evening), ("fajr", datetime.datetime(2027, 1, 1, 5, 13)))
+
+    def test_sunrise_and_sunset_are_not_azans(self):
+        before_sunrise = datetime.datetime(2026, 12, 31, 6, 0)
+        self.assertEqual(prayer.next_azan(self.city, before_sunrise)[0], "dhuhr")
+
+    def test_official_times_of_today(self):
+        official = prayer.PrayerTimes("Tehran", datetime.date(2026, 12, 31), dict(OFFICIAL_TEHRAN), "time.ir")
+        tehran = prayer.find_city("tehran")
+        key, moment = prayer.next_azan(tehran, datetime.datetime(2026, 12, 31, 17, 0), official)
+        self.assertEqual((key, f"{moment:%H:%M}"), ("maghrib", "17:20"))  # 17:21 when computed
+
+    def test_labels_and_default_city(self):
+        self.assertEqual(prayer.label("dhuhr"), "Azan-e Zohr")
+        self.assertEqual(prayer.label("dhuhr", persian=True), "اذان ظهر")
+        with mock.patch.dict(os.environ, {"TIR_CITY": "گناباد"}):
+            self.assertEqual(prayer.default_city().key, "gonabad")
+        with mock.patch.dict(os.environ, {"TIR_CITY": ""}):
+            self.assertEqual(prayer.default_city().key, "tehran")
+        with mock.patch.dict(os.environ, {"TIR_CITY": "atlantis"}), self.assertRaises(LookupError):
+            prayer.default_city()
 
 
 class CityTest(unittest.TestCase):

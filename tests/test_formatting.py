@@ -3,7 +3,7 @@ import json
 import unittest
 
 import helpers
-from tir import formatting, holidays, timeir
+from tir import formatting, holidays, prayer, timeir
 
 NOW = datetime.datetime(2026, 12, 31, 16, 8, 32)
 
@@ -58,6 +58,16 @@ class FormatTest(unittest.TestCase):
             formatting.format_today("{nothing}", self.snapshot, NOW)
         with self.assertRaisesRegex(ValueError, "invalid format"):
             formatting.format_today("{jmonth:d}", self.snapshot, NOW)
+
+    def test_next_azan(self):
+        city = prayer.find_city("gonabad")
+        text = formatting.format_today("{azan} {azan_time} {azan_in} {city} {azan_fa}", self.snapshot, NOW, city=city)
+        self.assertEqual(text, "Azan-e Maghreb 16:55 46m Gonabad اذان مغرب")
+        self.assertEqual(formatting.format_today("[{azan}]", self.snapshot, NOW), "[]")
+        data = json.loads(formatting.to_json(self.snapshot, NOW, city=city))
+        self.assertEqual(data["next_azan"]["name"], "Azan-e Maghreb")
+        self.assertEqual(data["next_azan"]["minutes_left"], 46)
+        self.assertEqual(data["next_azan"]["city_fa"], "گناباد")
 
     def test_json(self):
         holiday = holidays.Holiday(1405, 10, 16, ["مبعث رسول اکرم (ص)"])
