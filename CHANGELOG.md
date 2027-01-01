@@ -6,6 +6,23 @@ the original tir.
 
 ## [Unreleased]
 
+## [27.01.01.1] - 2027-01-01
+
+### Added
+
+- `tir live`: a dashboard that updates every second, with a big clock, today's dates, the month
+  and countdowns to the next azan, the next holiday and Nowruz.
+- The next azan of your city (`TIR_CITY`) in the default view, in `--json` and in `--format`
+  (`{azan}`, `{azan_fa}`, `{azan_time}`, `{azan_in}`, `{city}`).
+- `tir holidays --ics [FILE]`: the official holidays as an iCalendar file for Google Calendar,
+  Outlook or a phone.
+- A standalone Windows executable in every release, for computers without Python.
+
+### Changed
+
+- For Tehran, every command uses the official prayer times of time.ir.
+- A wrong `TIR_CITY` no longer stops `tir`: it warns and shows the times of Tehran.
+
 ## [27.01.01] - 2027-01-01
 
 ### Added
@@ -78,7 +95,8 @@ A new tir for the new time.ir, with many new features.
 
 - The format of the month names.
 
-[Unreleased]: https://github.com/Abolfazlrwm/tir/compare/v27.01.01...HEAD
+[Unreleased]: https://github.com/Abolfazlrwm/tir/compare/v27.01.01.1...HEAD
+[27.01.01.1]: https://github.com/Abolfazlrwm/tir/compare/v27.01.01...v27.01.01.1
 [27.01.01]: https://github.com/Abolfazlrwm/tir/compare/v26.12.31...v27.01.01
 [26.12.31]: https://github.com/Abolfazlrwm/tir/compare/20.07.26...v26.12.31
 [20.07.26]: https://github.com/Abolfazlrwm/tir/compare/19.10.07...20.07.26
