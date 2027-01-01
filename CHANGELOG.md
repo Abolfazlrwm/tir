@@ -6,6 +6,41 @@ the original tir.
 
 ## [Unreleased]
 
+## [27.01.02] - 2027-01-02
+
+tir greets you in every new terminal, on Windows, Linux and macOS.
+
+### Added
+
+- `tir greet`: two short lines for a new terminal, with today's dates, the next azan, the next
+  holiday, Nowruz and your coming events; Iftar and Sahar in Ramadan, the countdown to the Tahvil
+  in the month before Nowruz, Shab-e Yalda and Chaharshanbe Suri. It never waits for the network:
+  the facts of the day are saved once and the next terminals only add the countdowns.
+- `tir setup`: the greeting in every new terminal, for Windows PowerShell, PowerShell 7, bash, zsh
+  (Powerlevel10k included) and fish; `--remove` takes its lines out again, `--status` and `--print`
+  show them. Startup files keep their encoding and line endings.
+- Install scripts: `curl -fsSL https://abolfazlrwm.github.io/tir/install.sh | sh` on Linux and
+  macOS, `irm https://abolfazlrwm.github.io/tir/install.ps1 | iex` on Windows. Both run `tir setup`.
+- `tir events`: your birthdays, anniversaries, rent days and appointments, once, monthly or yearly,
+  on Jalali or Gregorian dates, in a text file you can edit. `tir` and the greeting remind you of
+  them, `--json` has them, and `tir events --ics` exports them.
+- `tir nowruz`: the moment of Tahvil-e Sal in Tehran time and UTC, computed with the method of
+  Meeus, and the countdown to it.
+- `tir until`: days, weeks and working days until a date, Nowruz, Shab-e Yalda, Chaharshanbe Suri
+  or one of your events. `tir age`: an age in the Jalali calendar and the next birthday.
+- `tir config`: settings that stay (city, style, notifications, greeting, reminders).
+- `tir doctor`: the version, files, settings, shells and whether time.ir answers.
+- The live dashboard counts down to the Tahvil before Nowruz and shows your events of the day.
+- Release files: `tir.pyz` (tir in one file for Python 3.10+) and `tir-windows-x64.zip` (the
+  Windows program, quick to start), next to `tir-windows-x64.exe`.
+
+### Changed
+
+- When time.ir cannot be reached, tir uses this year's calendar as saved on an earlier day, with
+  its holidays and Hijri dates, instead of the offline calendar.
+- tir starts faster: the network modules of Python are loaded only when a page is downloaded.
+- `TIR_CITY` still works, and comes before the new `city` setting.
+
 ## [27.01.01.1] - 2027-01-01
 
 ### Added
@@ -95,7 +130,8 @@ A new tir for the new time.ir, with many new features.
 
 - The format of the month names.
 
-[Unreleased]: https://github.com/Abolfazlrwm/tir/compare/v27.01.01.1...HEAD
+[Unreleased]: https://github.com/Abolfazlrwm/tir/compare/v27.01.02...HEAD
+[27.01.02]: https://github.com/Abolfazlrwm/tir/compare/v27.01.01.1...v27.01.02
 [27.01.01.1]: https://github.com/Abolfazlrwm/tir/compare/v27.01.01...v27.01.01.1
 [27.01.01]: https://github.com/Abolfazlrwm/tir/compare/v26.12.31...v27.01.01
 [26.12.31]: https://github.com/Abolfazlrwm/tir/compare/20.07.26...v26.12.31
