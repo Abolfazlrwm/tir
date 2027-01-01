@@ -67,11 +67,14 @@ With pip (on Windows, `py` works in place of `python`):
 python -m pip install git+https://github.com/Abolfazlrwm/tir
 ```
 
-Without Git, install the wheel of the [latest release](https://github.com/Abolfazlrwm/tir/releases/latest):
+Without Git:
 
 ```sh
-python -m pip install https://github.com/Abolfazlrwm/tir/releases/download/v27.01.01/tir-27.01.01-py3-none-any.whl
+python -m pip install https://github.com/Abolfazlrwm/tir/archive/refs/heads/main.zip
 ```
+
+Each [release](https://github.com/Abolfazlrwm/tir/releases/latest) also has a wheel to download and install with
+`python -m pip install tir-*.whl`.
 
 Then run `tir`. If the command is not found after a pip install, the `Scripts` (or `bin`)
 folder of Python is not on your `PATH`; `python -m tir` always works.

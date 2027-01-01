@@ -49,12 +49,12 @@ python -m pip install git+https://github.com/Abolfazlrwm/tir
 
 <div dir="rtl">
 
-بدون Git هم می‌شود فایل wheel [آخرین نسخه](https://github.com/Abolfazlrwm/tir/releases/latest) را نصب کرد:
+بدون Git هم می‌شود نصب کرد (فایل wheel هر نسخه هم در [صفحهٔ نسخه‌ها](https://github.com/Abolfazlrwm/tir/releases/latest) هست):
 
 </div>
 
 ```sh
-python -m pip install https://github.com/Abolfazlrwm/tir/releases/download/v27.01.01/tir-27.01.01-py3-none-any.whl
+python -m pip install https://github.com/Abolfazlrwm/tir/archive/refs/heads/main.zip
 ```
 
 <div dir="rtl">
