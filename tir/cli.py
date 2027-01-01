@@ -600,11 +600,11 @@ def run_setup(context: Context) -> str:
     for name in wanted:
         if name not in shells.SHELLS:
             raise UsageError(f"unknown shell {name!r}; tir knows {', '.join(shells.SHELLS)}")
-    program = shells.command()
+    launch = shells.command()
     if options.show:
         blocks: list[str] = []
         for shell in wanted or shells.SHELLS:
-            blocks += [paint(f"# {shells.NAMES[shell]}", "title"), *shells.snippet(shell, program), ""]
+            blocks += [paint(f"# {shells.NAMES[shell]}", "title"), *shells.snippet(shell, launch), ""]
         return "\n".join(blocks).rstrip()
     ok = paint(paint.glyph("ok"), "good")
     if options.status:
@@ -631,7 +631,7 @@ def run_setup(context: Context) -> str:
     problems = []
     for target in targets:
         try:
-            state = shells.install(target, program)
+            state = shells.install(target, launch)
         except OSError as error:
             lines.append(f"  {paint('x', 'holiday')} {target.name:<19} {target.path}  ({error})")
             continue

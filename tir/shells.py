@@ -40,6 +40,12 @@ UNDO = '# Remove these lines with "tir setup --remove".'
 _POWERSHELL_BATCH = r"'^[-/](c|com|command|f|file|e|ec|enc|encodedcommand|noni|noninteractive)$'"
 
 
+# Runs tir with Python directly: quicker than the "tir" launcher of pip, which starts a second
+# process on Windows and loads the regular expressions. The folder of the terminal is taken out
+# of the path, so that a folder named tir there cannot stand in for the installed package.
+SAFE_MAIN = "import sys; sys.path[0] or sys.path.pop(0); from tir.__main__ import main; raise SystemExit(main())"
+
+
 @dataclass(frozen=True)
 class Target:
     """The startup file of a shell."""
@@ -52,6 +58,22 @@ class Target:
         return NAMES[self.shell]
 
 
+@dataclass(frozen=True)
+class Launch:
+    """How the startup files run tir.
+
+    ``arguments`` run it when every file of ``requires`` exists; otherwise, and when there is
+    nothing to require, the "tir" command of the PATH is run, if there is one.
+    """
+
+    arguments: tuple[str, ...]
+    requires: tuple[str, ...] = ()
+
+    @property
+    def on_path(self) -> bool:
+        return self.arguments == ("tir",)
+
+
 def this_program() -> list[str]:
     """The command that runs this copy of tir."""
     if getattr(sys, "frozen", False):  # a standalone executable
@@ -60,17 +82,22 @@ def this_program() -> list[str]:
     archive = Path(getattr(main, "__file__", "") or "").parent
     if archive.suffix.lower() == ".pyz":  # a zip application
         return [sys.executable, str(archive)]
-    return [sys.executable, "-m", "tir"]
+    return [sys.executable, "-c", SAFE_MAIN]
 
 
-def command() -> list[str]:
-    """The command that the startup files run: "tir" when it is on the PATH."""
+def command() -> Launch:
+    """How the startup files run this copy of tir."""
+    if getattr(sys, "frozen", False):
+        return Launch((sys.executable,), (sys.executable,))
     launcher = os.environ.get("TIR_COMMAND")  # set by the launcher of the install script
-    if shutil.which("tir"):
-        return ["tir"]
     if launcher:
-        return [launcher]
-    return this_program()
+        return Launch((launcher,), (launcher,))
+    if os.name != "nt" and shutil.which("tir"):  # a script that starts at once
+        return Launch(("tir",))
+    program = this_program()
+    if program[1:2] == ["-c"]:
+        return Launch(tuple(program), (program[0], str(Path(__file__).resolve().parent / "__main__.py")))
+    return Launch(tuple(program), tuple(program))
 
 
 def _powershell_quote(text: str) -> str:
@@ -81,51 +108,60 @@ def _fish_quote(text: str) -> str:
     return "'" + text.replace("\\", "\\\\").replace("'", "\\'") + "'"
 
 
-def snippet(shell: str, program: Sequence[str]) -> list[str]:
-    """The lines that tir adds for a shell, running ``program greet``."""
+def _powershell_quote_all(parts: Sequence[str]) -> str:
+    return " ".join(_powershell_quote(part) for part in parts)
+
+
+def snippet(shell: str, launch: Launch) -> list[str]:
+    """The lines that tir adds for a shell, to run ``tir greet``."""
     if shell in ("powershell", "pwsh"):
-        if list(program) == ["tir"]:
-            found, run = "Get-Command tir -CommandType Application -ErrorAction Ignore", "tir greet"
+        fallback = "Get-Command tir -CommandType Application -ErrorAction Ignore"
+        if launch.on_path:
+            run = [f"if ({fallback}) {{ tir greet }}"]
         else:
-            found = f"Test-Path -LiteralPath {_powershell_quote(program[0])}"
-            run = "& " + " ".join(_powershell_quote(part) for part in program) + " greet"
+            found = " -and ".join(f"(Test-Path -LiteralPath {_powershell_quote(path)})" for path in launch.requires)
+            run = [
+                f"if ({found}) {{",
+                f"    & {_powershell_quote_all(launch.arguments)} greet",
+                f"}} elseif ({fallback}) {{",
+                "    tir greet",
+                "}",
+            ]
         return [
             BEGIN,
             ABOUT,
             UNDO,
-            f"if (-not [Console]::IsOutputRedirected -and ({found})) {{",
+            "if (-not [Console]::IsOutputRedirected) {",
             "    $tirArguments = [Environment]::GetCommandLineArgs()",
             f"    if (($tirArguments -match '^[-/]noe') -or -not ($tirArguments -match {_POWERSHELL_BATCH})) {{",
-            f"        {run}",
+            *("        " + line for line in run),
             "    }",
             "    Remove-Variable tirArguments",
             "}",
             END,
         ]
     if shell == "fish":
-        if list(program) == ["tir"]:
-            found, run = "type -q tir", "tir greet"
+        if launch.on_path:
+            run = ["        if type -q tir", "            tir greet", "        end"]
         else:
-            found = f"test -x {_fish_quote(program[0])}"
-            run = " ".join(_fish_quote(part) for part in program) + " greet"
-        return [
-            ABOUT,
-            UNDO,
-            "function fish_greeting",
-            f"    if test -t 1; and {found}",
-            f"        {run}",
-            "    end",
-            "end",
-        ]
-    found = "command -v tir >/dev/null 2>&1" if list(program) == ["tir"] else f"[ -x {shlex.quote(program[0])} ]"
-    run = " ".join(shlex.quote(part) for part in program) + " greet"
-    return [
-        BEGIN,
-        ABOUT,
-        UNDO,
-        f"case $- in *i*) if [ -t 1 ] && {found}; then {run}; fi ;; esac",
-        END,
-    ]
+            found = "; and ".join(f"test -e {_fish_quote(path)}" for path in launch.requires)
+            run = [
+                f"        if {found}",
+                "            " + " ".join(_fish_quote(part) for part in launch.arguments) + " greet",
+                "        else if type -q tir",
+                "            tir greet",
+                "        end",
+            ]
+        return [ABOUT, UNDO, "function fish_greeting", "    if test -t 1", *run, "    end", "end"]
+    on_path = "command -v tir >/dev/null 2>&1"
+    if launch.on_path:
+        line = f"case $- in *i*) if [ -t 1 ] && {on_path}; then tir greet; fi ;; esac"
+    else:
+        found = " && ".join(f"[ -e {shlex.quote(path)} ]" for path in launch.requires)
+        greet = " ".join(shlex.quote(part) for part in launch.arguments) + " greet"
+        choice = f"if {found}; then {greet}; elif {on_path}; then tir greet; fi"
+        line = f"case $- in *i*) if [ -t 1 ]; then {choice}; fi ;; esac"
+    return [BEGIN, ABOUT, UNDO, line, END]
 
 
 # Finding the startup files
@@ -320,9 +356,9 @@ def is_installed(target: Target) -> bool:
     return _block(text.content.splitlines()) is not None
 
 
-def install(target: Target, program: Sequence[str]) -> str:
+def install(target: Target, launch: Launch) -> str:
     """Adds or updates the lines of tir; returns "added", "updated" or "unchanged"."""
-    lines = snippet(target.shell, program)
+    lines = snippet(target.shell, launch)
     text = _read(target.path, target.shell)
     newline = text.newline
     if target.shell == "fish":

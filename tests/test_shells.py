@@ -19,31 +19,37 @@ P10K = (
 )
 
 
+ON_PATH = shells.Launch(("tir",))
+
+
 class SnippetTest(unittest.TestCase):
     def test_posix(self):
-        lines = shells.snippet("bash", ["tir"])
+        lines = shells.snippet("bash", ON_PATH)
         self.assertEqual((lines[0], lines[-1]), (shells.BEGIN, shells.END))
         self.assertIn(
             "case $- in *i*) if [ -t 1 ] && command -v tir >/dev/null 2>&1; then tir greet; fi ;; esac", lines
         )
-        program = shells.snippet("zsh", ["/opt/my tir/python", "-m", "tir"])
-        self.assertIn("[ -x '/opt/my tir/python' ]", program[3])
-        self.assertIn("'/opt/my tir/python' -m tir greet", program[3])
+        launch = shells.Launch(("/opt/my tir/python", "-c", "code"), ("/opt/my tir/python", "/opt/tir/__main__.py"))
+        line = shells.snippet("zsh", launch)[3]
+        self.assertIn("if [ -e '/opt/my tir/python' ] && [ -e /opt/tir/__main__.py ]; then", line)
+        self.assertIn("'/opt/my tir/python' -c code greet; elif command -v tir", line)
 
     def test_powershell(self):
-        text = "\n".join(shells.snippet("powershell", ["tir"]))
+        text = "\n".join(shells.snippet("powershell", ON_PATH))
         self.assertIn("[Console]::IsOutputRedirected", text)
-        self.assertIn("Get-Command tir -CommandType Application", text)
-        self.assertIn("        tir greet", text)
-        program = "\n".join(shells.snippet("pwsh", ["C:\\Tools\\O'Brien\\tir.exe"]))
-        self.assertIn("Test-Path -LiteralPath 'C:\\Tools\\O''Brien\\tir.exe'", program)
-        self.assertIn("& 'C:\\Tools\\O''Brien\\tir.exe' greet", program)
+        self.assertIn("if (Get-Command tir -CommandType Application -ErrorAction Ignore) { tir greet }", text)
+        program = "C:\\Tools\\O'Brien\\tir.exe"
+        text = "\n".join(shells.snippet("pwsh", shells.Launch((program,), (program,))))
+        self.assertIn("if ((Test-Path -LiteralPath 'C:\\Tools\\O''Brien\\tir.exe')) {", text)
+        self.assertIn("& 'C:\\Tools\\O''Brien\\tir.exe' greet", text)
+        self.assertIn("} elseif (Get-Command tir", text)
 
     def test_fish(self):
-        lines = shells.snippet("fish", ["tir"])
+        lines = shells.snippet("fish", ON_PATH)
         self.assertIn("function fish_greeting", lines)
-        self.assertIn("    if test -t 1; and type -q tir", lines)
-        self.assertIn("test -x '/usr/bin/python3'", "\n".join(shells.snippet("fish", ["/usr/bin/python3", "x.pyz"])))
+        self.assertIn("        if type -q tir", lines)
+        launch = shells.Launch(("/usr/bin/python3", "x.pyz"), ("/usr/bin/python3", "x.pyz"))
+        self.assertIn("if test -e '/usr/bin/python3'; and test -e 'x.pyz'", "\n".join(shells.snippet("fish", launch)))
 
 
 class FilesTest(unittest.TestCase):
@@ -58,12 +64,12 @@ class FilesTest(unittest.TestCase):
     def test_add_update_remove(self):
         target = self.target("bash", ".bashrc")
         target.path.write_text("export EDITOR=vim\n", encoding="utf-8")
-        self.assertEqual(shells.install(target, ["tir"]), "added")
+        self.assertEqual(shells.install(target, ON_PATH), "added")
         content = target.path.read_text(encoding="utf-8")
-        self.assertEqual(content, "export EDITOR=vim\n\n" + "\n".join(shells.snippet("bash", ["tir"])) + "\n")
+        self.assertEqual(content, "export EDITOR=vim\n\n" + "\n".join(shells.snippet("bash", ON_PATH)) + "\n")
         self.assertTrue(shells.is_installed(target))
-        self.assertEqual(shells.install(target, ["tir"]), "unchanged")
-        self.assertEqual(shells.install(target, ["/usr/bin/tir"]), "updated")
+        self.assertEqual(shells.install(target, ON_PATH), "unchanged")
+        self.assertEqual(shells.install(target, shells.Launch(("/usr/bin/tir",), ("/usr/bin/tir",))), "updated")
         self.assertEqual(target.path.read_text(encoding="utf-8").count(shells.BEGIN), 1)
         self.assertTrue(shells.uninstall(target))
         self.assertEqual(target.path.read_text(encoding="utf-8"), "export EDITOR=vim\n")
@@ -72,7 +78,7 @@ class FilesTest(unittest.TestCase):
 
     def test_a_file_made_by_tir_is_removed(self):
         target = self.target("zsh", "sub/.zshrc")
-        self.assertEqual(shells.install(target, ["tir"]), "added")
+        self.assertEqual(shells.install(target, ON_PATH), "added")
         self.assertTrue(target.path.exists())
         shells.uninstall(target)
         self.assertFalse(target.path.exists())
@@ -88,7 +94,7 @@ class FilesTest(unittest.TestCase):
                 target = self.target("powershell", f"profile-{encoding}.ps1")
                 original = bom + text.encode(encoding)
                 target.path.write_bytes(original)
-                shells.install(target, ["tir"])
+                shells.install(target, ON_PATH)
                 raw = target.path.read_bytes()
                 self.assertTrue(raw.startswith(bom))
                 content = raw[len(bom) :].decode(encoding)
@@ -101,15 +107,15 @@ class FilesTest(unittest.TestCase):
     def test_powerlevel10k(self):
         target = self.target("zsh", ".zshrc")
         target.path.write_text(P10K, encoding="utf-8")
-        shells.install(target, ["tir"])
+        shells.install(target, ON_PATH)
         self.assertTrue(target.path.read_text(encoding="utf-8").startswith(shells.BEGIN))
         shells.uninstall(target)
         self.assertEqual(target.path.read_text(encoding="utf-8"), P10K)
 
     def test_fish_has_a_file_of_its_own(self):
         target = self.target("fish", "fish/conf.d/tir.fish")
-        self.assertEqual(shells.install(target, ["tir"]), "added")
-        self.assertEqual(shells.install(target, ["tir"]), "unchanged")
+        self.assertEqual(shells.install(target, ON_PATH), "added")
+        self.assertEqual(shells.install(target, ON_PATH), "unchanged")
         self.assertTrue(shells.is_installed(target))
         self.assertTrue(shells.uninstall(target))
         self.assertFalse(target.path.exists())
@@ -169,24 +175,46 @@ class DetectTest(unittest.TestCase):
 
 class ProgramTest(unittest.TestCase):
     def test_command(self):
-        with mock.patch.object(shells.shutil, "which", return_value="/usr/local/bin/tir"):
-            self.assertEqual(shells.command(), ["tir"])
-        with (
-            mock.patch.object(shells.shutil, "which", return_value=None),
-            mock.patch.dict(os.environ, {"TIR_COMMAND": "/home/me/.local/bin/tir"}),
-        ):
-            self.assertEqual(shells.command(), ["/home/me/.local/bin/tir"])
-        with mock.patch.object(shells.shutil, "which", return_value=None), mock.patch.dict(os.environ, {}):
+        with mock.patch.object(sys, "frozen", True, create=True):
+            self.assertEqual(shells.command(), shells.Launch((sys.executable,), (sys.executable,)))
+        with mock.patch.dict(os.environ, {"TIR_COMMAND": "/home/me/.local/bin/tir"}):
+            launcher = ("/home/me/.local/bin/tir",)
+            self.assertEqual(shells.command(), shells.Launch(launcher, launcher))
+        with mock.patch.object(shells.shutil, "which", return_value="/usr/local/bin/tir"), mock.patch.dict(os.environ):
             os.environ.pop("TIR_COMMAND", None)
-            self.assertEqual(shells.command(), shells.this_program())
+            launch = shells.command()
+        if os.name == "nt":  # Python itself, quicker than the launcher of pip
+            self.assertEqual(launch.arguments, (sys.executable, "-c", shells.SAFE_MAIN))
+            self.assertTrue(launch.requires[1].endswith("__main__.py"))
+            self.assertTrue(all(os.path.exists(path) for path in launch.requires))
+        else:
+            self.assertEqual(launch, shells.Launch(("tir",)))
 
     def test_this_program(self):
-        self.assertEqual(shells.this_program(), [sys.executable, "-m", "tir"])
+        self.assertEqual(shells.this_program(), [sys.executable, "-c", shells.SAFE_MAIN])
         with mock.patch.object(sys, "frozen", True, create=True):
             self.assertEqual(shells.this_program(), [sys.executable])
         main = mock.Mock(__file__=os.path.join("apps", "tir.pyz", "__main__.py"))
         with mock.patch.dict(sys.modules, {"__main__": main}):
             self.assertEqual(shells.this_program(), [sys.executable, os.path.join("apps", "tir.pyz")])
+
+    def test_a_tir_folder_in_the_terminal_is_ignored(self):
+        with tempfile.TemporaryDirectory() as folder:
+            os.mkdir(os.path.join(folder, "tir"))
+            with open(os.path.join(folder, "tir", "__init__.py"), "w", encoding="utf-8") as stream:
+                stream.write("raise SystemExit('the wrong tir')\n")
+            source = os.path.dirname(os.path.dirname(shells.__file__))
+            environment = {**os.environ, "PYTHONPATH": source}
+            result = subprocess.run(
+                [sys.executable, "-c", shells.SAFE_MAIN, "--version"],
+                cwd=folder,
+                env=environment,
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(result.stdout.startswith("tir "))
 
 
 class RealShellsTest(unittest.TestCase):
@@ -197,7 +225,7 @@ class RealShellsTest(unittest.TestCase):
         self.addCleanup(self.directory.cleanup)
         self.folder = Path(self.directory.name)
         # A stand-in for tir that prints a word.
-        self.program = [sys.executable, "-c", "print('GREETING')"]
+        self.program = shells.Launch((sys.executable, "-c", "print('GREETING')"), (sys.executable,))
 
     def write(self, shell, name):
         path = self.folder / name
