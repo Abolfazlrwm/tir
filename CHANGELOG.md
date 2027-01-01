@@ -6,8 +6,11 @@ the original tir.
 
 ## [Unreleased]
 
+## [27.01.01] - 2027-01-01
+
 ### Added
 
+- Gonabad in the cities of `tir azan`; its computed times agree with published timetables.
 - A website on GitHub Pages: https://abolfazlrwm.github.io/tir/
 - An animated demo in the README and a social preview image, both drawn from the real output of tir.
 
@@ -75,7 +78,8 @@ A new tir for the new time.ir, with many new features.
 
 - The format of the month names.
 
-[Unreleased]: https://github.com/Abolfazlrwm/tir/compare/v26.12.31...HEAD
+[Unreleased]: https://github.com/Abolfazlrwm/tir/compare/v27.01.01...HEAD
+[27.01.01]: https://github.com/Abolfazlrwm/tir/compare/v26.12.31...v27.01.01
 [26.12.31]: https://github.com/Abolfazlrwm/tir/compare/20.07.26...v26.12.31
 [20.07.26]: https://github.com/Abolfazlrwm/tir/compare/19.10.07...20.07.26
 [19.10.07]: https://github.com/Abolfazlrwm/tir/compare/19.5.12...19.10.07
