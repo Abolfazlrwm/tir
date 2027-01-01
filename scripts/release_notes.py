@@ -23,7 +23,8 @@ def notes(version: str) -> str:
         "```sh\n"
         f"pipx install git+https://github.com/Abolfazlrwm/tir@v{version}\n"
         "```\n"
-        "or download the wheel below and run `pip install tir-*.whl`."
+        "or download the wheel below and run `pip install tir-*.whl`. On Windows without Python,\n"
+        "download `tir-*-windows-x64.exe`, rename it to `tir.exe` and run it in a terminal."
     )
     return match.group(1).strip() + install
 

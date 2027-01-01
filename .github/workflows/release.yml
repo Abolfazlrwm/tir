@@ -35,3 +35,30 @@ jobs:
         run: |
           python scripts/release_notes.py "${GITHUB_REF_NAME#v}" > notes.md
           gh release create "$GITHUB_REF_NAME" dist/* --title "tir ${GITHUB_REF_NAME#v}" --notes-file notes.md
+
+  windows:
+    name: Windows executable
+    needs: release
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Build tir.exe
+        run: |
+          python -m pip install pyinstaller
+          pyinstaller --onefile --console --name tir --paths . scripts/pyinstaller_entry.py
+      - name: Try it
+        run: |
+          dist\tir.exe --version
+          dist\tir.exe --offline -q -H
+          dist\tir.exe --offline azan gonabad
+      - name: Add it to the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          name="tir-${GITHUB_REF_NAME#v}-windows-x64.exe"
+          cp dist/tir.exe "$name"
+          gh release upload "$GITHUB_REF_NAME" "$name"

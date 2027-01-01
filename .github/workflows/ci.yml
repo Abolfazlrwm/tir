@@ -65,6 +65,8 @@ jobs:
           tir --offline holidays
           tir --offline convert 1405/10/10
           tir --offline azan shiraz
+          tir --offline live --once
+          tir --offline holidays --ics
           tir --offline --json
 
   build:
