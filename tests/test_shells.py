@@ -37,12 +37,15 @@ class SnippetTest(unittest.TestCase):
     def test_powershell(self):
         text = "\n".join(shells.snippet("powershell", ON_PATH))
         self.assertIn("[Console]::IsOutputRedirected", text)
-        self.assertIn("if (Get-Command tir -CommandType Application -ErrorAction Ignore) { tir greet }", text)
-        program = "C:\\Tools\\O'Brien\\tir.exe"
-        text = "\n".join(shells.snippet("pwsh", shells.Launch((program,), (program,))))
-        self.assertIn("if ((Test-Path -LiteralPath 'C:\\Tools\\O''Brien\\tir.exe')) {", text)
-        self.assertIn("& 'C:\\Tools\\O''Brien\\tir.exe' greet", text)
-        self.assertIn("} elseif (Get-Command tir", text)
+        self.assertIn("function global:prompt {", text)  # greets with the first prompt
+        self.assertIn("if ($tirCommand = Get-Command tir -CommandType Application -ErrorAction Ignore) {", text)
+        self.assertIn("[Diagnostics.Process]::Start($tirStart).WaitForExit()", text)
+        program = "C:\\Tools\\O'Brien\\python.exe"
+        launch = shells.Launch((program, "-c", "import tir"), (program,))
+        text = "\n".join(shells.snippet("pwsh", launch))
+        self.assertIn("if ((Test-Path -LiteralPath 'C:\\Tools\\O''Brien\\python.exe')) {", text)
+        self.assertIn("ProcessStartInfo 'C:\\Tools\\O''Brien\\python.exe', '-c \"import tir\" greet'", text)
+        self.assertIn("} elseif ($tirCommand = Get-Command tir", text)
 
     def test_fish(self):
         lines = shells.snippet("fish", ON_PATH)

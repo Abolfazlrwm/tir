@@ -115,17 +115,27 @@ def _powershell_quote_all(parts: Sequence[str]) -> str:
 def snippet(shell: str, launch: Launch) -> list[str]:
     """The lines that tir adds for a shell, to run ``tir greet``."""
     if shell in ("powershell", "pwsh"):
-        fallback = "Get-Command tir -CommandType Application -ErrorAction Ignore"
+        # The greeting comes with the first prompt, once the profiles have loaded: PowerShell
+        # reports profiles that take more than half a second. The program is started with .NET,
+        # which shares the console and, unlike Start-Process -Wait, does not wait for the
+        # download that tir may start in the background.
+        fallback = "$tirCommand = Get-Command tir -CommandType Application -ErrorAction Ignore"
+        from_path = [
+            f"if ({fallback}) {{",
+            "    $tirStart = New-Object Diagnostics.ProcessStartInfo $tirCommand.Path, 'greet'",
+            "}",
+        ]
         if launch.on_path:
-            run = [f"if ({fallback}) {{ tir greet }}"]
+            choose = from_path
         else:
             found = " -and ".join(f"(Test-Path -LiteralPath {_powershell_quote(path)})" for path in launch.requires)
-            run = [
+            program = _powershell_quote(launch.arguments[0])
+            arguments = _powershell_quote(subprocess.list2cmdline([*launch.arguments[1:], "greet"]))
+            choose = [
                 f"if ({found}) {{",
-                f"    & {_powershell_quote_all(launch.arguments)} greet",
-                f"}} elseif ({fallback}) {{",
-                "    tir greet",
-                "}",
+                f"    $tirStart = New-Object Diagnostics.ProcessStartInfo {program}, {arguments}",
+                f"}} else{from_path[0]}",
+                *from_path[1:],
             ]
         return [
             BEGIN,
@@ -134,7 +144,20 @@ def snippet(shell: str, launch: Launch) -> list[str]:
             "if (-not [Console]::IsOutputRedirected) {",
             "    $tirArguments = [Environment]::GetCommandLineArgs()",
             f"    if (($tirArguments -match '^[-/]noe') -or -not ($tirArguments -match {_POWERSHELL_BATCH})) {{",
-            *("        " + line for line in run),
+            "        $global:tirPrompt = $function:prompt",
+            "        function global:prompt {",
+            "            $function:global:prompt = $global:tirPrompt",
+            "            Remove-Variable tirPrompt -Scope Global",
+            "            try {",
+            "                $tirStart = $null",
+            *("                " + line for line in choose),
+            "                if ($tirStart) {",
+            "                    $tirStart.UseShellExecute = $false",
+            "                    [Diagnostics.Process]::Start($tirStart).WaitForExit()",
+            "                }",
+            "            } catch {}",
+            "            & $function:global:prompt",
+            "        }",
             "    }",
             "    Remove-Variable tirArguments",
             "}",

@@ -118,6 +118,9 @@ tir will greet you in every new terminal:
   and `tir setup --print bash` prints the lines to add by hand.
 - The lines run `tir greet` only in interactive shells whose output is a terminal, so scripts,
   `ssh host command`, `scp` and `rsync` are not affected. Files keep their encoding and line endings.
+- In PowerShell the greeting comes with the first prompt, once the profiles have loaded, so
+  PowerShell does not report a slow profile. Keep tir's lines after the ones that set your prompt
+  (oh-my-posh, starship), as `tir setup` does.
 - `tir greet` never waits for the network. The facts of the day are worked out once and saved, and
   the next terminals only add the countdowns: a new terminal waits about as long as Python takes to
   start. When the saved calendar of time.ir is a week old, it is refreshed in the background.
