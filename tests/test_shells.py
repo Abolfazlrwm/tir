@@ -4,6 +4,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -240,21 +241,27 @@ class RealShellsTest(unittest.TestCase):
     def interactive(self, command, environment=None):
         """Whether the shell greets: in a terminal, and with its output captured."""
         import pty
+        import select
 
         leader, follower = pty.openpty()
-        try:
-            subprocess.run(command, stdin=follower, stdout=follower, stderr=follower, env=environment, timeout=60)
-        finally:
-            os.close(follower)
+        process = subprocess.Popen(command, stdin=follower, stdout=follower, stderr=follower, env=environment)
+        os.close(follower)
+        # The output is read while the shell runs: macOS drops what is left when the terminal closes.
         chunks = []
-        while True:
-            try:
-                chunk = os.read(leader, 4096)
-            except OSError:  # the terminal is closed
+        deadline = time.monotonic() + 60
+        while time.monotonic() < deadline:
+            ready, _, _ = select.select([leader], [], [], 0.1)
+            if ready:
+                try:
+                    chunk = os.read(leader, 4096)
+                except OSError:  # the terminal is closed
+                    break
+                if not chunk:
+                    break
+                chunks.append(chunk)
+            elif process.poll() is not None:
                 break
-            if not chunk:
-                break
-            chunks.append(chunk)
+        process.wait(timeout=10)
         os.close(leader)
         in_terminal = b"GREETING" in b"".join(chunks)
         captured = subprocess.run(command, capture_output=True, text=True, env=environment, timeout=60)

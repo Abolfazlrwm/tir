@@ -110,17 +110,22 @@ jobs:
       - name: A new terminal greets
         run: |
           greets() {
-            # an interactive shell in a terminal, which is told to exit
+            # an interactive shell in a terminal
             if [ "$RUNNER_OS" = Linux ]; then
               printf 'exit\n' | script -qec "$1" /dev/null
             else
-              printf 'exit\n' | script -q /dev/null sh -c "$1"
+              script -q /dev/null sh -c "$1"
             fi | tee output.txt
             grep -q "Azan\|Iftar\|Sahar" output.txt
           }
-          greets "bash --rcfile $HOME/.bashrc -i"
-          greets "zsh -i"
-          if command -v fish >/dev/null; then greets "fish -i"; fi
+          if [ "$RUNNER_OS" = Linux ]; then
+            greets "bash -i -c exit"
+            greets "zsh -i -c exit"
+            greets "fish -i"  # fish greets at its first prompt
+          else
+            greets "bash -l -i -c exit"  # terminals of macOS start login shells: ~/.bash_profile
+            greets "zsh -i -c exit"
+          fi
           # not in scripts: no terminal, no greeting
           test -z "$(bash --rcfile "$HOME/.bashrc" -i -c exit 2>/dev/null)"
       - name: Remove it
