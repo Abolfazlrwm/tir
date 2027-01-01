@@ -6,6 +6,16 @@ the original tir.
 
 ## [Unreleased]
 
+## [27.01.02.1] - 2027-01-02
+
+### Changed
+
+- On Windows, a new terminal runs the greeting with Python directly instead of the `tir` launcher
+  of pip, in about half the time; when that Python is gone, it falls back to the `tir` command.
+  Run `tir setup` again to update your profile.
+- A folder named `tir` in the folder of a terminal can no longer stand in for the installed tir
+  when the greeting runs.
+
 ## [27.01.02] - 2027-01-02
 
 tir greets you in every new terminal, on Windows, Linux and macOS.
@@ -130,7 +140,8 @@ A new tir for the new time.ir, with many new features.
 
 - The format of the month names.
 
-[Unreleased]: https://github.com/Abolfazlrwm/tir/compare/v27.01.02...HEAD
+[Unreleased]: https://github.com/Abolfazlrwm/tir/compare/v27.01.02.1...HEAD
+[27.01.02.1]: https://github.com/Abolfazlrwm/tir/compare/v27.01.02...v27.01.02.1
 [27.01.02]: https://github.com/Abolfazlrwm/tir/compare/v27.01.01.1...v27.01.02
 [27.01.01.1]: https://github.com/Abolfazlrwm/tir/compare/v27.01.01...v27.01.01.1
 [27.01.01]: https://github.com/Abolfazlrwm/tir/compare/v26.12.31...v27.01.01
