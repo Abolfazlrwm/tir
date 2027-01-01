@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>tir · Iran's calendar in your terminal</title>
-<meta name="description" content="Jalali, Gregorian and Hijri dates, official holidays, date conversion and prayer times in your terminal, powered by time.ir. Linux, macOS and Windows, no dependencies.">
+<meta name="description" content="Jalali, Gregorian and Hijri dates, official holidays, prayer times and the moment of Nowruz in your terminal, and a greeting in every new terminal. Powered by time.ir, on Linux, macOS and Windows.">
 <meta name="theme-color" content="#14151f">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="canonical" href="https://abolfazlrwm.github.io/tir/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="tir">
 <meta property="og:title" content="tir · Iran's calendar in your terminal">
-<meta property="og:description" content="Jalali, Gregorian and Hijri dates, official holidays, date conversion and prayer times in your terminal, powered by time.ir.">
+<meta property="og:description" content="Jalali, Gregorian and Hijri dates, holidays, prayer times and Nowruz in your terminal, and a greeting in every new terminal. Powered by time.ir.">
 <meta property="og:url" content="https://abolfazlrwm.github.io/tir/">
 <meta property="og:image" content="https://abolfazlrwm.github.io/tir/social-preview.png">
 <meta property="og:image:width" content="1280">
@@ -28,8 +28,8 @@
     <nav>
       <a href="#features">Features</a>
       <a href="#install">Install</a>
+      <a href="#greeting">Greeting</a>
       <a href="#usage">Usage</a>
-      <a href="#scripting">Scripting</a>
       <a href="#fa" lang="fa" class="fa-link">فارسی</a>
       <a class="button small" href="https://github.com/Abolfazlrwm/tir">GitHub</a>
     </nav>
@@ -43,13 +43,19 @@
         <p class="eyebrow">Jalali · Gregorian · Hijri</p>
         <h1>Iran's calendar,<br><span class="gradient">in your terminal.</span></h1>
         <p class="lead">
-          Today's dates, the month with its official holidays, a countdown to Nowruz, date conversion
-          and prayer times. Powered by <a href="https://www.time.ir">time.ir</a>, with no dependencies,
+          Today's dates, the official holidays, prayer times, your own events and the moment of Nowruz,
+          with a quiet greeting in every new terminal. Powered by <a href="https://www.time.ir">time.ir</a>,
           on Linux, macOS and Windows.
         </p>
-        <div class="copy-box">
-          <code>pipx install git+https://github.com/Abolfazlrwm/tir</code>
-          <button type="button" data-copy="pipx install git+https://github.com/Abolfazlrwm/tir">Copy</button>
+        <div class="install-tabs" data-tabs>
+          <div class="tabs" role="tablist" aria-label="Your system">
+            <button type="button" role="tab" data-tab="unix" aria-selected="true">Linux · macOS</button>
+            <button type="button" role="tab" data-tab="windows" aria-selected="false">Windows</button>
+            <button type="button" role="tab" data-tab="python" aria-selected="false">Python</button>
+          </div>
+          <div class="copy-box" data-panel="unix"><code>curl -fsSL https://abolfazlrwm.github.io/tir/install.sh | sh</code><button type="button" data-copy="curl -fsSL https://abolfazlrwm.github.io/tir/install.sh | sh">Copy</button></div>
+          <div class="copy-box" data-panel="windows" hidden><code>irm https://abolfazlrwm.github.io/tir/install.ps1 | iex</code><button type="button" data-copy="irm https://abolfazlrwm.github.io/tir/install.ps1 | iex">Copy</button></div>
+          <div class="copy-box" data-panel="python" hidden><code>pipx install git+https://github.com/Abolfazlrwm/tir &amp;&amp; tir setup</code><button type="button" data-copy="pipx install git+https://github.com/Abolfazlrwm/tir &amp;&amp; tir setup">Copy</button></div>
         </div>
         <div class="actions">
           <a class="button primary" href="https://github.com/Abolfazlrwm/tir">View on GitHub</a>
@@ -59,7 +65,7 @@
       </div>
       <div class="hero-demo">
         <img src="demo.gif" width="900" height="730"
-             alt="An animated terminal running tir: today's dates and calendar, the holidays, a month, a date conversion and prayer times">
+             alt="An animated terminal running tir: today's calendar, the live dashboard, the holidays, and the greeting of a new terminal">
       </div>
     </div>
   </section>
@@ -67,32 +73,32 @@
   <section id="features" class="section">
     <div class="container">
       <h2>Everything about today, and more</h2>
-      <p class="section-lead">One small command, with the official data of time.ir.</p>
+      <p class="section-lead">One small command, with the official data of time.ir and no dependencies.</p>
       <div class="grid">
+        <article class="card featured"><span class="icon">👋</span><h3>A greeting in every terminal</h3>
+          <p><code>tir setup</code> adds two quiet lines to PowerShell, bash, zsh and fish: the dates, the next azan, the next holiday, Nowruz and your events. Instant and offline.</p></article>
         <article class="card"><span class="icon">📅</span><h3>Today at a glance</h3>
-          <p>The Jalali, Gregorian and Hijri dates, this month with its holidays, the year's progress and the days to Nowruz and the next holiday.</p></article>
+          <p>The Jalali, Gregorian and Hijri dates, this month with its holidays, the year's progress and countdowns to Nowruz, the next holiday and azan.</p></article>
+        <article class="card"><span class="icon">⏱️</span><h3>Live dashboard</h3>
+          <p><code>tir live</code>: a big clock that ticks every second, with the month, your events and countdowns.</p></article>
+        <article class="card"><span class="icon">🎂</span><h3>Your events</h3>
+          <p>Birthdays, anniversaries, rent and appointments, yearly, monthly or once: <code>tir events add 05/12 Sara --yearly</code>.</p></article>
+        <article class="card"><span class="icon">🌸</span><h3>Nowruz to the minute</h3>
+          <p><code>tir nowruz</code>: the moment of Tahvil-e Sal, computed astronomically, and a countdown in the greeting as Nowruz comes.</p></article>
+        <article class="card"><span class="icon">⏳</span><h3>Countdowns and ages</h3>
+          <p><code>tir until yalda</code>, <code>tir until 1406/01/01</code> with the working days; <code>tir age 1370/05/12</code>.</p></article>
         <article class="card"><span class="icon">🏛️</span><h3>Official data</h3>
-          <p>Holidays (the lunar ones too) and the official Hijri date of every day of the year, from the yearly calendar of time.ir.</p></article>
-        <article class="card featured"><span class="icon">⏱️</span><h3>Live dashboard</h3>
-          <p><code>tir live</code>: a big clock that ticks every second, with the month and countdowns to the next azan, the next holiday and Nowruz.</p></article>
-        <article class="card"><span class="icon">🗓️</span><h3>Any month, any year</h3>
-          <p><code>tir cal bahman</code>, <code>tir cal 1 1406</code> and the whole year with <code>tir year</code>.</p></article>
-        <article class="card"><span class="icon">🎉</span><h3>Holiday countdown</h3>
-          <p><code>tir holidays</code> lists the official holidays with the days left, in English or with the Persian titles.</p></article>
-        <article class="card"><span class="icon">📆</span><h3>Calendar export</h3>
-          <p><code>tir holidays --ics</code> writes the holidays as an iCalendar file for Google Calendar, Outlook or your phone.</p></article>
+          <p>Holidays (the lunar ones too) and the official Hijri date of every day, from time.ir; kept for the days it cannot be reached.</p></article>
+        <article class="card"><span class="icon">🗓️</span><h3>Months, years, holidays</h3>
+          <p><code>tir cal bahman</code>, <code>tir year</code>, <code>tir holidays</code>, and <code>--ics</code> files for Google Calendar, Outlook or a phone.</p></article>
+        <article class="card"><span class="icon">🕌</span><h3>Prayer times</h3>
+          <p>Oghat-e Shar'i of 32 cities with <code>tir azan shiraz</code>, and Iftar and Sahar in the greeting during Ramadan.</p></article>
         <article class="card"><span class="icon">🔁</span><h3>Date conversion</h3>
           <p><code>tir convert 1405/12/29</code>, <code>2027-03-21</code>, <code>tomorrow</code> or <code>+100</code>; Persian digits work too.</p></article>
-        <article class="card"><span class="icon">🕌</span><h3>Prayer times</h3>
-          <p>Oghat-e Shar'i of the province capitals and other cities: <code>tir azan shiraz</code>. Tehran's are the official ones of time.ir.</p></article>
         <article class="card"><span class="icon">🧩</span><h3>Made for scripts</h3>
-          <p><code>--json</code> and <code>--format</code> for status bars, prompts and widgets, with Persian names and digits.</p></article>
-        <article class="card"><span class="icon">🔔</span><h3>Notifications</h3>
-          <p>The quote of the day and upcoming holidays as desktop notifications on Linux, macOS and Windows.</p></article>
-        <article class="card"><span class="icon">📴</span><h3>Works offline</h3>
-          <p>An exact Jalali calendar from 1831 to 2255 when time.ir cannot be reached. No dependencies, Python 3.10+.</p></article>
-        <article class="card"><span class="icon">🪟</span><h3>Windows app</h3>
-          <p>Every release has a standalone <code>tir.exe</code> for Windows computers without Python.</p></article>
+          <p><code>--json</code> and <code>--format</code> for status bars and prompts, with Persian names and digits; <code>tir config</code> for settings.</p></article>
+        <article class="card"><span class="icon">🚀</span><h3>One-line install</h3>
+          <p>For Windows, Linux and macOS. Python 3.10+ only, or the Windows program of each release; tested with real shells on all three.</p></article>
       </div>
     </div>
   </section>
@@ -101,12 +107,14 @@
     <div class="container">
       <h2>See it in action</h2>
       <div class="gallery">
+        <figure class="wide"><img src="greet.svg" alt="A new terminal: two lines with the dates, the next azan, the next holiday, Nowruz and an event" loading="lazy" class="small-shot"><figcaption>A new terminal, with <code>tir setup</code></figcaption></figure>
         <figure class="wide"><img src="live.svg" alt="tir live: a big clock, the month and countdowns" loading="lazy" class="live-shot"><figcaption><code>tir live</code></figcaption></figure>
         <figure><img src="year.svg" alt="tir year: the twelve months of 1405" loading="lazy"><figcaption><code>tir year</code></figcaption></figure>
         <figure class="stack">
           <div><img src="convert.svg" alt="tir convert: a date in three calendars" loading="lazy"><figcaption><code>tir convert 1405/12/29</code></figcaption></div>
           <div><img src="azan.svg" alt="tir azan: the prayer times of Shiraz" loading="lazy"><figcaption><code>tir azan shiraz</code></figcaption></div>
         </figure>
+        <figure class="wide"><img src="nowruz.svg" alt="tir nowruz: the moment of Tahvil-e Sal and the countdown" loading="lazy" class="small-shot"><figcaption><code>tir nowruz</code></figcaption></figure>
         <figure class="wide"><img src="holidays.svg" alt="tir holidays: the official holidays of 1405 with a countdown" loading="lazy"><figcaption><code>tir holidays</code></figcaption></figure>
       </div>
     </div>
@@ -115,77 +123,112 @@
   <section id="install" class="section">
     <div class="container narrow">
       <h2>Install</h2>
-      <p class="section-lead">Python 3.10 or newer is all you need.</p>
-      <h3>With pipx <span class="tag">recommended</span></h3>
-      <div class="copy-box"><code>pipx install git+https://github.com/Abolfazlrwm/tir</code><button type="button" data-copy="pipx install git+https://github.com/Abolfazlrwm/tir">Copy</button></div>
-      <h3>With pip</h3>
-      <div class="copy-box"><code>python -m pip install git+https://github.com/Abolfazlrwm/tir</code><button type="button" data-copy="python -m pip install git+https://github.com/Abolfazlrwm/tir">Copy</button></div>
-      <p>On Windows, <code>py</code> works in place of <code>python</code>. Without Git, install the wheel of the
-        <a href="https://github.com/Abolfazlrwm/tir/releases/latest">latest release</a>.
-        If <code>tir</code> is not found afterwards, <code>python -m tir</code> always works.</p>
-      <h3>On Windows, without Python</h3>
-      <p>Download <code>tir-…-windows-x64.exe</code> from the <a href="https://github.com/Abolfazlrwm/tir/releases/latest">latest release</a>,
-        rename it to <code>tir.exe</code> and run it in Windows Terminal. Set your city once with <code>setx TIR_CITY gonabad</code>.</p>
+      <p class="section-lead">One line, for your user only. It ends with <code>tir setup</code>, so your next terminal greets you.</p>
+      <div class="install-tabs" data-tabs>
+        <div class="tabs" role="tablist" aria-label="Your system">
+          <button type="button" role="tab" data-tab="unix" aria-selected="true">Linux · macOS</button>
+          <button type="button" role="tab" data-tab="windows" aria-selected="false">Windows</button>
+          <button type="button" role="tab" data-tab="python" aria-selected="false">Python</button>
+        </div>
+        <div data-panel="unix">
+          <div class="copy-box"><code>curl -fsSL https://abolfazlrwm.github.io/tir/install.sh | sh</code><button type="button" data-copy="curl -fsSL https://abolfazlrwm.github.io/tir/install.sh | sh">Copy</button></div>
+          <p>Needs Python 3.10 or later. Puts one file in <code>~/.local/share/tir</code> and the <code>tir</code> command in
+            <code>~/.local/bin</code>. Read it first: <a href="install.sh">install.sh</a>.</p>
+        </div>
+        <div data-panel="windows" hidden>
+          <div class="copy-box"><code>irm https://abolfazlrwm.github.io/tir/install.ps1 | iex</code><button type="button" data-copy="irm https://abolfazlrwm.github.io/tir/install.ps1 | iex">Copy</button></div>
+          <p>In PowerShell; no Python needed. Puts tir in <code>%LOCALAPPDATA%\Programs\tir</code> and adds it to your
+            <code>PATH</code>. Read it first: <a href="install.ps1">install.ps1</a>.</p>
+        </div>
+        <div data-panel="python" hidden>
+          <div class="copy-box"><code>pipx install git+https://github.com/Abolfazlrwm/tir &amp;&amp; tir setup</code><button type="button" data-copy="pipx install git+https://github.com/Abolfazlrwm/tir &amp;&amp; tir setup">Copy</button></div>
+          <p>On any system with Python 3.10+. <code>python -m pip install git+https://github.com/Abolfazlrwm/tir</code> works too;
+            each <a href="https://github.com/Abolfazlrwm/tir/releases/latest">release</a> also has <code>tir.pyz</code>, a wheel and the Windows program.</p>
+        </div>
+      </div>
+      <p>To remove it: <code>tir setup --remove</code>, then delete the files.</p>
     </div>
   </section>
 
-  <section id="usage" class="section alt">
+  <section id="greeting" class="section alt">
+    <div class="container narrow">
+      <h2>A greeting in every terminal</h2>
+      <p class="section-lead">Two lines, in the time Python takes to start, and never a wait for the network.</p>
+      <pre class="terminal"><span class="prompt">$</span> tir setup
+tir will greet you in every new terminal:
+
+  <span class="ok">✓</span> Windows PowerShell   C:\Users\you\Documents\WindowsPowerShell\Microsoft.PowerShell_profile.ps1  (added)
+  <span class="ok">✓</span> bash                 ~/.bashrc  (added)</pre>
+      <ul class="checks">
+        <li>PowerShell (Windows PowerShell and PowerShell 7), bash, zsh with Powerlevel10k, and fish.</li>
+        <li>Only in interactive terminals: scripts, <code>scp</code> and <code>rsync</code> are not affected.</li>
+        <li>A few marked lines that <code>tir setup --remove</code> takes out exactly; files keep their encoding.</li>
+        <li>Iftar and Sahar in Ramadan, the Tahvil countdown before Nowruz, Shab-e Yalda and Chaharshanbe Suri.</li>
+        <li>One line with <code>tir config greeting short</code>; once a day with <code>tir config greeting_once on</code>.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="usage" class="section">
     <div class="container narrow">
       <h2>Usage</h2>
       <div class="table-wrap">
         <table>
           <thead><tr><th>Command</th><th>Shows</th></tr></thead>
           <tbody>
-            <tr><td><code>tir</code></td><td>today: the dates, this month, the year progress, the next holiday and the next azan</td></tr>
+            <tr><td><code>tir</code></td><td>today: the dates, this month, the year progress, the next holiday and azan, your events</td></tr>
+            <tr><td><code>tir greet</code></td><td>two short lines for a new terminal; <code>tir setup</code> puts them in every one</td></tr>
             <tr><td><code>tir cal [MONTH] [YEAR]</code></td><td>a month: <code>tir cal 11</code>, <code>tir cal bahman</code>, <code>tir cal 1 1406</code></td></tr>
             <tr><td><code>tir year [YEAR]</code></td><td>the twelve months of a year</td></tr>
-            <tr><td><code>tir holidays [YEAR]</code></td><td>the official holidays with a countdown (<code>--fa</code> for Persian titles)</td></tr>
+            <tr><td><code>tir holidays [YEAR]</code></td><td>the official holidays with a countdown (<code>--fa</code>, <code>--ics FILE</code>)</td></tr>
             <tr><td><code>tir convert DATE</code></td><td>a date in three calendars: <code>1405/10/10</code>, <code>2026-12-31</code>, <code>+N</code></td></tr>
             <tr><td><code>tir azan [CITY]</code></td><td>prayer times (<code>--list</code> for the cities, <code>-d</code> for another day)</td></tr>
             <tr><td><code>tir live [CITY]</code></td><td>a live dashboard with a big clock and countdowns (Ctrl+C quits)</td></tr>
-            <tr><td><code>tir holidays --ics FILE</code></td><td>the holidays for Google Calendar, Outlook or a phone</td></tr>
+            <tr><td><code>tir events</code></td><td>your events: <code>add</code>, <code>remove</code>, <code>--ics FILE</code></td></tr>
+            <tr><td><code>tir until TARGET</code></td><td>days and working days until a date, <code>nowruz</code>, <code>yalda</code> or an event</td></tr>
+            <tr><td><code>tir age BIRTHDAY</code></td><td>an age in the Jalali calendar and the next birthday</td></tr>
+            <tr><td><code>tir nowruz [YEAR]</code></td><td>the moment of Tahvil-e Sal and the countdown to it</td></tr>
+            <tr><td><code>tir config [KEY] [VALUE]</code></td><td>settings: <code>city</code>, <code>style</code>, <code>notifications</code>, <code>greeting</code>, <code>reminders</code></td></tr>
+            <tr><td><code>tir doctor</code></td><td>what tir sees on this computer</td></tr>
           </tbody>
         </table>
       </div>
       <p>Options: <code>-C</code> no colors · <code>--ascii</code> no box characters · <code>-o</code> offline ·
         <code>--style classic</code> the look of the original tir · <code>-q -H</code> no notifications.
         <code>tir -h</code> shows them all.</p>
-    </div>
-  </section>
-
-  <section id="scripting" class="section">
-    <div class="container narrow">
-      <h2>Made for scripts and status bars</h2>
+      <h3>Made for scripts and status bars</h3>
       <pre class="terminal"><span class="prompt">$</span> tir -f "{date} · {hd} {hmonth} · {nowruz} days to Nowruz"
-1405/10/11 · 22 Rajab · 79 days to Nowruz
+1405/10/12 · 23 Rajab · 78 days to Nowruz
 <span class="prompt">$</span> tir --json | jq -r .next_holiday.name
 Mab'ath
 <span class="prompt">$</span> tir -f "{weekday_fa} {jd} {jmonth_fa}" -p
-<span lang="fa" class="fa-inline">جمعه ۱۱ دی</span></pre>
-      <p>Today's data is cached, so these calls are instant after the first one of the day. Fields such as
-        <code>{jy}</code>, <code>{jmonth_fa}</code>, <code>{weekday_en}</code>, <code>{hdate}</code> and
-        <code>{progress}</code> are listed in the <a href="https://github.com/Abolfazlrwm/tir#scripting-and-status-bars">README</a>.
-        tir is also a small Python library: <code>tir.from_gregorian(date)</code>, <code>tir.to_gregorian(1405, 1, 1)</code>.</p>
+<span lang="fa" class="fa-inline">شنبه ۱۲ دی</span></pre>
+      <p>Fields such as <code>{jy}</code>, <code>{jmonth_fa}</code>, <code>{hdate}</code> and <code>{azan_in}</code> are listed in the
+        <a href="https://github.com/Abolfazlrwm/tir#scripting-and-status-bars">README</a>. tir is also a small Python library:
+        <code>tir.from_gregorian(date)</code>, <code>tir.to_gregorian(1405, 1, 1)</code>.</p>
     </div>
   </section>
 
   <section id="fa" class="section alt fa" lang="fa" dir="rtl">
     <div class="container narrow">
       <h2>به فارسی</h2>
-      <p class="section-lead">tir تاریخ امروز به شمسی، میلادی و قمری، تقویم ماه با تعطیلات رسمی، شمارش معکوس تا نوروز،
-        تبدیل تاریخ و اوقات شرعی مراکز استان‌ها و شهرهای دیگر را با داده‌های time.ir در ترمینال نشان می‌دهد؛ روی لینوکس، مک و ویندوز و بدون هیچ وابستگی.</p>
-      <h3>نصب</h3>
-      <div class="copy-box" dir="ltr"><code>pipx install git+https://github.com/Abolfazlrwm/tir</code><button type="button" data-copy="pipx install git+https://github.com/Abolfazlrwm/tir">Copy</button></div>
-      <p>در ویندوز: <code dir="ltr">py -m pip install git+https://github.com/Abolfazlrwm/tir</code></p>
+      <p class="section-lead">tir تاریخ امروز به شمسی، میلادی و قمری، تعطیلات رسمی، اوقات شرعی، یادآورهای شما و لحظهٔ تحویل سال را
+        با داده‌های time.ir در ترمینال نشان می‌دهد، و در هر ترمینالی که باز می‌کنید با دو خط کوتاه خوش‌آمد می‌گوید؛ روی لینوکس، مک و ویندوز.</p>
+      <h3>نصب با یک خط</h3>
+      <p>لینوکس و مک:</p>
+      <div class="copy-box" dir="ltr"><code>curl -fsSL https://abolfazlrwm.github.io/tir/install.sh | sh</code><button type="button" data-copy="curl -fsSL https://abolfazlrwm.github.io/tir/install.sh | sh">Copy</button></div>
+      <p>ویندوز، در PowerShell:</p>
+      <div class="copy-box" dir="ltr"><code>irm https://abolfazlrwm.github.io/tir/install.ps1 | iex</code><button type="button" data-copy="irm https://abolfazlrwm.github.io/tir/install.ps1 | iex">Copy</button></div>
       <h3>دستورها</h3>
       <ul>
-        <li><code dir="ltr">tir</code> امروز: تاریخ‌ها، تقویم ماه، پیشرفت سال و تعطیلی بعدی</li>
-        <li><code dir="ltr">tir cal bahman</code> تقویم هر ماه دلخواه</li>
-        <li><code dir="ltr">tir year</code> دوازده ماه سال</li>
-        <li><code dir="ltr">tir holidays --fa</code> تعطیلات رسمی با شمارش معکوس و عنوان فارسی</li>
-        <li><code dir="ltr">tir convert 1405/12/29</code> تبدیل تاریخ</li>
-        <li><code dir="ltr">tir azan گناباد</code> اوقات شرعی</li>
-        <li><code dir="ltr">tir live</code> داشبورد زنده با ساعت بزرگ و شمارش معکوس تا اذان و تعطیلی</li>
+        <li><code dir="ltr">tir setup</code> خوش‌آمد در هر ترمینال تازه (حذف با <code dir="ltr">tir setup --remove</code>)</li>
+        <li><code dir="ltr">tir</code> امروز: تاریخ‌ها، تقویم ماه، پیشرفت سال، تعطیلی و اذان بعدی</li>
+        <li><code dir="ltr">tir events add 1370/05/12 "Sara" --yearly</code> یادآور تولد، سالگرد، قسط و قرار</li>
+        <li><code dir="ltr">tir nowruz</code> لحظهٔ تحویل سال و شمارش معکوس تا آن</li>
+        <li><code dir="ltr">tir until yalda</code> چند روز و چند روز کاری تا یک تاریخ یا مناسبت</li>
+        <li><code dir="ltr">tir age 1370/05/12</code> سن به سال و ماه و روز</li>
+        <li><code dir="ltr">tir azan گناباد</code> اوقات شرعی؛ و <code dir="ltr">tir config city gonabad</code> برای همیشه</li>
+        <li><code dir="ltr">tir live</code> داشبورد زنده با ساعت بزرگ</li>
         <li><code dir="ltr">tir holidays --ics holidays.ics</code> تعطیلات برای تقویم گوشی و Google Calendar</li>
       </ul>
       <p><a href="https://github.com/Abolfazlrwm/tir/blob/main/README.fa.md">راهنمای کامل فارسی در گیت‌هاب</a></p>

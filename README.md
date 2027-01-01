@@ -3,8 +3,8 @@
 # tir
 
 **Iran's calendar in your terminal.**<br>
-Jalali, Gregorian and Hijri dates, official holidays, date conversion and prayer times,
-powered by [time.ir](https://www.time.ir).
+Jalali, Gregorian and Hijri dates, official holidays, prayer times and the moment of Nowruz,
+powered by [time.ir](https://www.time.ir). It greets you in every new terminal.
 
 [![CI](https://github.com/Abolfazlrwm/tir/actions/workflows/ci.yml/badge.svg)](https://github.com/Abolfazlrwm/tir/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Abolfazlrwm/tir?color=8a63d2)](https://github.com/Abolfazlrwm/tir/releases/latest)
@@ -15,36 +15,39 @@ powered by [time.ir](https://www.time.ir).
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![Website](https://img.shields.io/badge/website-abolfazlrwm.github.io%2Ftir-7aa2f7)](https://abolfazlrwm.github.io/tir/)
 
-[**Website**](https://abolfazlrwm.github.io/tir/) · [**راهنمای فارسی**](README.fa.md) · [Install](#install) · [Usage](#usage) · [Scripting](#scripting-and-status-bars) · [How it works](#how-it-works) · [Changelog](CHANGELOG.md)
+[**Website**](https://abolfazlrwm.github.io/tir/) · [**راهنمای فارسی**](README.fa.md) · [Install](#install) · [Greeting](#a-greeting-in-every-terminal) · [Usage](#usage) · [Events](#your-events) · [Settings](#settings) · [Scripting](#scripting-and-status-bars) · [Changelog](CHANGELOG.md)
 
-<img src="docs/demo.gif" alt="tir in a terminal: today's dates and calendar, the holidays, a month, a date conversion and prayer times" width="720">
+<img src="docs/demo.gif" alt="tir in a terminal: the greeting of a new terminal, today's dates and calendar, the holidays and the live dashboard" width="720">
 
 </div>
 
 ## Features
 
-- **Today at a glance**: the Jalali, Gregorian and Hijri (Qamari) dates, this month with its
-  official holidays, a year progress bar, and countdowns to Nowruz, the next holiday and the next azan.
-- **A live dashboard**: `tir live` shows a big clock that ticks every second, with the month and
-  countdowns to the next azan, the next holiday and Nowruz.
-- **Official data from time.ir**: holidays (the lunar ones too), the official Hijri date of
-  every day of the year, the events of each day and the quote of the day.
-- **Any month, any year**: `tir cal bahman`, `tir cal 1 1406`, `tir year`.
-- **Holidays with a countdown**: `tir holidays`, in English or with the Persian titles of time.ir,
-  and `tir holidays --ics` for Google Calendar, Outlook or your phone.
-- **Date conversion**: `tir convert 1405/12/29`, `tir convert 2027-03-21`, `tir convert +100`,
-  Persian digits included.
-- **Prayer times** (Oghat-e Shar'i) of the province capitals and other cities: `tir azan shiraz`,
-  `tir azan gonabad`.
-- **Made for scripts**: `--json` and `--format` for status bars, prompts and widgets, with
-  Persian names and digits.
-- **Desktop notifications** for the quote of the day and upcoming holidays on Linux, macOS
-  and Windows.
-- **Works offline** with an exact Jalali calendar when time.ir cannot be reached.
-- **No dependencies**: Python 3.10+ only, or the standalone Windows executable of each release.
-  Typed, linted and tested on Linux, macOS and Windows.
+- **A greeting in every new terminal**: `tir setup` adds two quiet lines to PowerShell, bash,
+  zsh and fish, on Windows, Linux and macOS: today's three dates, the next azan, the next holiday,
+  Nowruz and your events; Iftar and Sahar in Ramadan; the countdown to the Tahvil before Nowruz.
+  It never waits for the network and takes a few milliseconds of Python.
+- **Today at a glance**: the dates, this month with its official holidays, a year progress bar and
+  countdowns to Nowruz, the next holiday and the next azan. `tir live` is a dashboard with a big clock.
+- **Your events**: birthdays, anniversaries, rent days and appointments, once, every month or every
+  year, on Jalali or Gregorian dates: `tir events add 1370/05/12 "Sara's birthday" --yearly`.
+  The greeting and `tir` remind you of them, and `tir events --ics` exports them.
+- **Nowruz to the minute**: `tir nowruz` tells the moment of Tahvil-e Sal, computed with an
+  astronomical algorithm that matches the calendar for 424 years.
+- **Countdowns and ages**: `tir until nowruz`, `tir until yalda`, `tir until 1406/01/01`, with the
+  working days on the way; `tir age 1370/05/12`.
+- **Official data from time.ir**: holidays (the lunar ones too), the official Hijri date of every
+  day, the events of each day and the quote of the day. When time.ir is down, the calendar saved
+  on an earlier day is used.
+- **Any month, any year, any date**: `tir cal bahman`, `tir year`, `tir holidays --ics`,
+  `tir convert 1405/12/29`, prayer times of 32 cities with `tir azan shiraz`.
+- **Made for scripts**: `--json` and `--format` for status bars and prompts, with Persian digits.
+- **No dependencies**: Python 3.10+, or the Windows program of each release. Typed, linted and
+  tested on Linux, macOS and Windows, with real shells.
 
 <table>
+<tr><th colspan="2">A new terminal (<code>tir greet</code>)</th></tr>
+<tr><td colspan="2"><img src="docs/greet.svg" alt="the greeting of a new terminal: the dates, the next azan, the next holiday, Nowruz and an event" width="100%"></td></tr>
 <tr><th><code>tir live</code></th><th><code>tir year</code></th></tr>
 <tr>
 <td width="50%"><img src="docs/live.svg" alt="the live dashboard: a big clock, the month and countdowns" width="100%"></td>
@@ -61,44 +64,86 @@ powered by [time.ir](https://www.time.ir).
 
 ## Install
 
-With [pipx](https://pipx.pypa.io) (recommended, on every system):
+**Linux and macOS** (Python 3.10 or later):
+
+```sh
+curl -fsSL https://abolfazlrwm.github.io/tir/install.sh | sh
+```
+
+**Windows**, in PowerShell (no Python needed):
+
+```powershell
+irm https://abolfazlrwm.github.io/tir/install.ps1 | iex
+```
+
+Both install tir for your user only and then run `tir setup`, which shows the greeting in every
+new terminal. The first one puts a single file in `~/.local/share/tir` and the `tir` command in
+`~/.local/bin`; the second one puts tir in `%LOCALAPPDATA%\Programs\tir` and adds it to your `PATH`.
+Read them first if you like: [install.sh](site/install.sh), [install.ps1](site/install.ps1).
+
+**With Python**, on any system ([pipx](https://pipx.pypa.io) keeps it apart from your other packages):
 
 ```sh
 pipx install git+https://github.com/Abolfazlrwm/tir
+tir setup
 ```
 
-With pip (on Windows, `py` works in place of `python`):
+`python -m pip install git+https://github.com/Abolfazlrwm/tir` works too, and without Git:
+`python -m pip install https://github.com/Abolfazlrwm/tir/archive/refs/heads/main.zip`.
+Each [release](https://github.com/Abolfazlrwm/tir/releases/latest) has `tir.pyz` (tir in one file,
+for `python tir.pyz`), the Windows program as a zip and as one `.exe`, and a wheel.
 
-```sh
-python -m pip install git+https://github.com/Abolfazlrwm/tir
+To remove tir: `tir setup --remove`, then delete the files above (`pipx uninstall tir` for pipx).
+
+## A greeting in every terminal
+
+```console
+$ tir setup
+tir will greet you in every new terminal:
+
+  ✓ Windows PowerShell   C:\Users\you\Documents\WindowsPowerShell\Microsoft.PowerShell_profile.ps1  (added)
 ```
 
-Without Git:
+`tir setup` finds the shells you use and adds a few marked lines (`# >>> tir >>>` to
+`# <<< tir <<<`) to their startup files; `tir setup --remove` takes exactly those lines out again.
 
-```sh
-python -m pip install https://github.com/Abolfazlrwm/tir/archive/refs/heads/main.zip
-```
+| Shell | Startup file |
+| --- | --- |
+| Windows PowerShell, PowerShell 7 | `$PROFILE` (on Windows, Linux and macOS) |
+| bash | `~/.bashrc`; `~/.bash_profile` on macOS, whose terminals start login shells |
+| zsh | `~/.zshrc` (`$ZDOTDIR/.zshrc`); above the instant prompt of Powerlevel10k, which allows no output after it |
+| fish | a file of its own: `~/.config/fish/conf.d/tir.fish` (it replaces fish's greeting) |
 
-Each [release](https://github.com/Abolfazlrwm/tir/releases/latest) also has a wheel to install with
-`python -m pip install tir-*.whl`, and **a standalone Windows executable**
-(`tir-*-windows-x64.exe`) for computers without Python: rename it to `tir.exe` and run it in a terminal.
-
-Then run `tir`. If the command is not found after a pip install, the `Scripts` (or `bin`)
-folder of Python is not on your `PATH`; `python -m tir` always works.
-Upgrade with `pipx upgrade tir`, remove with `pipx uninstall tir` (or `python -m pip uninstall tir`).
+- Name shells to choose them: `tir setup zsh fish`. `tir setup --status` shows where tir greets,
+  and `tir setup --print bash` prints the lines to add by hand.
+- The lines run `tir greet` only in interactive shells whose output is a terminal, so scripts,
+  `ssh host command`, `scp` and `rsync` are not affected. Files keep their encoding and line endings.
+- `tir greet` never waits for the network. The facts of the day are worked out once and saved, and
+  the next terminals only add the countdowns: a new terminal waits about as long as Python takes to
+  start. When the saved calendar of time.ir is a week old, it is refreshed in the background.
+- One line instead of two: `tir config greeting short`. Only in the first terminal of the day:
+  `tir config greeting_once on`. Your events of the next days: `tir config reminders 7`.
+- cmd.exe has no startup file for this; use PowerShell or Windows Terminal.
 
 ## Usage
 
 | Command | Shows |
 | --- | --- |
-| `tir` | today: the dates, this month, the year progress, the next holiday and the next azan |
+| `tir` | today: the dates, this month, the year progress, the next holiday and azan, your events |
+| `tir greet [CITY]` | two short lines for a new terminal (`-1` for one line) |
+| `tir setup [SHELL...]` | the greeting in every new terminal (`--remove`, `--status`, `--print`) |
 | `tir cal [MONTH] [YEAR]` | a month: `tir cal 11`, `tir cal bahman`, `tir cal 1 1406` (`-e` lists its events) |
 | `tir year [YEAR]` | the twelve months of a year |
-| `tir holidays [YEAR]` | the official holidays, with a countdown (`--fa` for the Persian titles) |
-| `tir holidays --ics FILE` | the holidays as an iCalendar file for Google Calendar, Outlook or a phone |
+| `tir holidays [YEAR]` | the official holidays, with a countdown (`--fa` Persian titles, `--ics FILE` a calendar file) |
 | `tir convert DATE` | a date in the three calendars: `1405/10/10`, `2026-12-31`, `today`, `tomorrow`, `+N` |
 | `tir azan [CITY]` | the prayer times of a city (`--list` for the cities, `-d` for another day) |
 | `tir live [CITY]` | a live dashboard: a big clock and countdowns, updated every second (Ctrl+C quits) |
+| `tir events` | your events (`add`, `remove`, `--path`, `--ics FILE`) |
+| `tir until TARGET` | days, weeks and working days until a date, `nowruz`, `yalda`, `chaharshanbe suri` or an event |
+| `tir age BIRTHDAY` | an age in years, months and days, and the next birthday |
+| `tir nowruz [YEAR]` | the moment of Tahvil-e Sal, in Tehran time and UTC, and the countdown to it |
+| `tir config [KEY] [VALUE]` | the settings (`--unset`, `--path`) |
+| `tir doctor` | what tir sees: its files, settings, shells and whether time.ir answers |
 
 Options of `tir` itself; the original `tir` had most of them, and they work the same way:
 
@@ -114,9 +159,66 @@ Options of `tir` itself; the original `tir` had most of them, and they work the 
 
 Options of every command: `-C` (no colors), `--ascii` (no box-drawing characters),
 `-o` (offline), `-u` (download today's data again). `tir -h` and `tir COMMAND -h` show them all.
+Without colors, `[10]` marks today and `*16*` an official holiday.
 
-Without colors (`-C`, or when the output is not a terminal), `[10]` marks today and `*16*` an
-official holiday.
+```console
+$ tir nowruz
+Nowruz 1406
+Tahvil-e Sal  Shanbeh 29 Esfand 1405, 23:55 Tehran time  ·  20 March 2027, 20:25 UTC
+1 Farvardin   1-Shanbeh 1 Farvardin 1406  ·  Sunday 21 March 2027
+Countdown     in 78 days 7 hours 41 minutes
+$ tir until 1405/11/22
+Date          4-Shanbeh 22 Bahman 1405  ·  Wednesday 10 February 2027
+When          in 40 days  ·  5 weeks and 5 days
+Working days  31 (without Fridays and official holidays)
+```
+
+## Your events
+
+```sh
+tir events add 1405/11/03 "Dentist at 16:30"            # once, on a Jalali date
+tir events add 2027-02-14 "Flight to Rome"              # once, on a Gregorian date
+tir events add 1370/05/12 "Sara's birthday" --yearly    # every year; her age is shown
+tir events add 1 Rent --monthly                         # the 1st of every Jalali month
+tir events add 12/25 Christmas --yearly --gregorian     # every 25 December
+tir events                                              # the list, by date, with numbers
+tir events remove 2                                     # or: tir events remove dentist
+tir until sara                                          # how long until an event
+```
+
+They are kept in a text file that you can edit too (`tir events --path`), one event per line:
+
+```text
+1405/11/03 Dentist at 16:30
+yearly 1370/05/12 Sara's birthday
+monthly 1 Rent
+yearly g:12/25 Christmas
+```
+
+The 31st of a month falls on its last day, and 30 Esfand on 29 Esfand in common years.
+`tir events --ics events.ics` writes the next two years of your events for any calendar app.
+
+## Settings
+
+`tir config` shows the settings and where they come from; `tir config KEY VALUE` changes one,
+`tir config KEY --unset` restores its default.
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| `city` | `tehran` | the city of the prayer times: `tir config city gonabad` (Persian names work too) |
+| `style` | `modern` | the look of the calendar: `modern`, `classic` or `compact` |
+| `notifications` | `on` | the desktop notifications of `tir` (the quote and coming holidays) |
+| `greeting` | `full` | two lines (`full`) or one (`short`) in a new terminal |
+| `greeting_once` | `off` | greet in the first terminal of the day only |
+| `reminders` | `7` | how many days ahead your events are shown (0-60) |
+
+The file is `%APPDATA%\tir\config.ini` on Windows and `~/.config/tir/config.ini` elsewhere.
+
+| Environment variable | Effect |
+| --- | --- |
+| `TIR_CITY` | a city that comes before the `city` setting |
+| `TIR_CACHE_DIR`, `TIR_CONFIG_DIR` | other folders for the cache and for the settings and events |
+| `NO_COLOR`, `FORCE_COLOR` | no colors, or colors even when the output is not a terminal |
 
 ## Scripting and status bars
 
@@ -141,9 +243,10 @@ Mab'ath
 | `{season}`, `{season_en}`, `{season_fa}` | `Zemestan`, `Winter`, `زمستان` |
 | `{doy}`, `{days_in_year}`, `{progress}`, `{nowruz}` | `286`, `365`, `78` (percent), `80` (days) |
 | `{time}`, `{hour}`, `{minute}` | `16:08` |
-| `{azan}`, `{azan_fa}`, `{azan_time}`, `{azan_in}`, `{city}` | the next azan in `TIR_CITY`: `Azan-e Zohr`, `اذان ظهر`, `11:39`, `4h 40m`, `Gonabad` |
+| `{azan}`, `{azan_fa}`, `{azan_time}`, `{azan_in}`, `{city}` | the next azan of your city: `Azan-e Zohr`, `اذان ظهر`, `11:39`, `4h 40m`, `Gonabad` |
 
-The data is cached for the day, so these calls are instant after the first one. A few ideas:
+`--json` has the next holiday, the next azan and your coming events too. The data is cached for
+the day, so these calls are instant after the first one. A few ideas:
 
 ```sh
 # tmux
@@ -167,31 +270,25 @@ datetime.date(2026, 3, 21)
 (True, datetime.date(2027, 3, 21))
 ```
 
-## Configuration
-
-| Environment variable | Effect |
-| --- | --- |
-| `TIR_CITY` | your city, for the next azan of `tir` and `tir live` and for `tir azan`: e.g. `gonabad` or `گناباد` |
-| `TIR_CACHE_DIR` | where the cache is kept |
-| `NO_COLOR` | no colors |
-| `FORCE_COLOR` | colors even when the output is not a terminal |
-
-To change the colors, edit `THEME` in [`tir/style.py`](tir/style.py).
-
 ## How it works
 
 - **time.ir** is a Next.js site. tir reads the JSON that its pages embed (the home page, the
   yearly calendar and the prayer times), not their HTML, whose class names change with every
   deployment. Each page is downloaded at most once a day and kept in `~/.cache/tir` on Linux,
   `~/Library/Caches/tir` on macOS and `%LOCALAPPDATA%\tir` on Windows.
-- **Offline**: when time.ir cannot be reached, or its pages change, tir says so and computes
-  the Jalali calendar itself (`-o` asks for that). It is exact from 1210 to 1633 (1831 to 2255)
-  but knows only Fridays and the fixed solar holidays: lunar holidays depend on the moon.
-- **Hijri dates** are official: they come from the yearly calendar of time.ir, which covers the
-  current Jalali year.
+- **When time.ir is down**, tir uses this year's calendar as it was saved on an earlier day, with
+  its holidays and Hijri dates. Without any, it computes the Jalali calendar itself (`-o` asks for
+  that): exact from 1210 to 1633 (1831 to 2255), with Fridays and the fixed solar holidays only,
+  as lunar holidays depend on the moon.
 - **Prayer times** of Tehran are the official ones of time.ir. Other cities are computed with
   the method of the Institute of Geophysics of the University of Tehran (Fajr 17.7°, Maghrib
   4.5°); for Tehran, the computed times are within a minute of time.ir's.
+- **Tahvil-e Sal** is the March equinox, found with the method of Jean Meeus (Astronomical
+  Algorithms, chapter 27). It is within 40 seconds of the moments announced by the University of
+  Tehran for 1399 to 1409, so tir shows it to the minute, and with the rule "before noon in Tehran,
+  Nowruz is that day" it gives the same Nowruz as the calendar for every year from 1210 to 1633.
+- **The greeting** saves the facts of the day with `marshal` and reads them back without loading
+  the rest of tir; they are worked out again when the day, the settings, the events or the cache change.
 - **Notifications** use `notify-send` on Linux and BSD (`sudo apt install libnotify-bin`),
   `osascript` on macOS and Windows PowerShell toasts on Windows 10 and 11.
 - **Persian text** (`-e`, `--fa`) needs a terminal that handles right-to-left text, such as
@@ -206,10 +303,12 @@ python -m pip install -e ".[dev]"
 python -m unittest discover -s tests -v            # no network needed
 ruff check . && ruff format --check . && mypy
 python scripts/screenshots.py                      # redraws docs/*.svg
+python scripts/build_pyz.py dist/tir.pyz           # tir in one file
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Releases are built by GitHub Actions when a `v*` tag is pushed, and the
-[website](https://abolfazlrwm.github.io/tir/) (`site/`) is published to GitHub Pages on every change.
+See [CONTRIBUTING.md](CONTRIBUTING.md). Releases are built by GitHub Actions when a `v*` tag is
+pushed, and the [website](https://abolfazlrwm.github.io/tir/) (`site/`, with the install scripts)
+is published to GitHub Pages on every change.
 
 ## Credits and license
 

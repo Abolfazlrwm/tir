@@ -15,6 +15,7 @@ import io
 import os
 import re
 import sys
+import tempfile
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -22,7 +23,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from tir import cli  # noqa: E402
+from tir import cli, config, events, greet, jalali, prayer  # noqa: E402
+from tir.style import THEME, UNICODE_GLYPHS, Painter  # noqa: E402
 
 FONT_SIZE = 14
 CHAR_WIDTH = FONT_SIZE * 0.6
@@ -61,6 +63,7 @@ SCREENS: Sequence[tuple[str, str, Sequence[str]]] = (
     ("convert", "tir convert 1405/12/29", ("convert", "1405/12/29")),
     ("azan", "tir azan shiraz", ("azan", "shiraz")),
     ("live", "tir live", ("live", "--once")),
+    ("nowruz", "tir nowruz", ("nowruz",)),
 )
 
 _ESCAPE = re.compile(r"\033\[([0-9;]*)m")
@@ -123,6 +126,27 @@ def capture(arguments: Sequence[str], now: datetime.datetime | None = None) -> s
     return buffer.getvalue().decode("utf-8")
 
 
+def greeting(now: datetime.datetime | None = None, width: int = 80) -> str:
+    """The colored greeting of a new terminal, with an example event three days later."""
+    now = now or datetime.datetime.now()
+    birthday = jalali.from_gregorian(now.date() + datetime.timedelta(days=3))
+    previous = os.environ.get("TIR_CONFIG_DIR")
+    with tempfile.TemporaryDirectory() as folder:
+        os.environ["TIR_CONFIG_DIR"] = folder
+        config.forget()
+        try:
+            line = f"yearly {birthday[0] - 29}/{birthday[1]:02d}/{birthday[2]:02d} Sara's birthday"
+            events.add(events.parse_line(line))
+            paint = Painter(THEME, UNICODE_GLYPHS)
+            return greet.run(now, prayer.default_city(), paint, width=width, background=False, save=False)
+        finally:
+            if previous is None:
+                os.environ.pop("TIR_CONFIG_DIR", None)
+            else:
+                os.environ["TIR_CONFIG_DIR"] = previous
+            config.forget()
+
+
 def _text(piece: Segment, x: float, y: float, text: str, anchor: str = "") -> str:
     attributes = [f'x="{x:.1f}"', f'y="{y:.1f}"', f'fill="{piece.color or FOREGROUND}"']
     if piece.bold:
@@ -137,7 +161,12 @@ def _text(piece: Segment, x: float, y: float, text: str, anchor: str = "") -> st
 
 
 def svg(command: str, output: str) -> str:
-    lines = [f"\x1b[32m$\x1b[0m \x1b[1m{command}\x1b[0m", *output.rstrip("\n").split("\n")]
+    """A terminal window with a command and its output; without a command, a terminal that has
+    just opened, with the output above the prompt."""
+    if command:
+        lines = [f"\x1b[32m$\x1b[0m \x1b[1m{command}\x1b[0m", *output.rstrip("\n").split("\n")]
+    else:
+        lines = [*output.rstrip("\n").split("\n"), "\x1b[32m$\x1b[0m \u2588"]
     width_chars = max(len(_ESCAPE.sub("", line)) for line in lines)
     width = int(PADDING * 2 + width_chars * CHAR_WIDTH)
     height = int(TITLE_BAR + PADDING * 2 + len(lines) * LINE_HEIGHT)
@@ -191,6 +220,9 @@ def main(folder: str = "docs") -> None:
         path = target / f"{name}.svg"
         path.write_text(svg(command, output), encoding="utf-8", newline="\n")
         print("wrote", path)
+    path = target / "greet.svg"
+    path.write_text(svg("", greeting(width=84)), encoding="utf-8", newline="\n")
+    print("wrote", path)
 
 
 if __name__ == "__main__":

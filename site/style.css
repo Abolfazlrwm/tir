@@ -244,3 +244,24 @@ tr:last-child td { border-bottom: none; }
   code { white-space: normal; }
   .copy-box code { white-space: nowrap; font-size: 13px; }
 }
+
+/* Install tabs */
+[hidden] { display: none !important; }
+.install-tabs { margin: 0 0 8px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.tabs button {
+  padding: 5px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: 600 14px var(--sans);
+  cursor: pointer;
+}
+.tabs button:hover { border-color: var(--blue); color: var(--strong); }
+.tabs button[aria-selected="true"] { border-color: var(--blue); background: var(--surface-2); color: var(--strong); }
+.install-tabs [data-panel] > p { margin: 10px 0 0; color: var(--muted); font-size: 15px; }
+.terminal .ok { color: var(--green); }
+.checks { margin: 22px 0 0; padding: 0; list-style: none; }
+.checks li { position: relative; margin: 8px 0; padding-left: 28px; }
+.checks li::before { content: "✓"; position: absolute; left: 4px; color: var(--green); font-weight: 700; }.gallery .small-shot { display: block; width: 100%; max-width: 820px; margin: 0 auto; }

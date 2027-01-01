@@ -22,7 +22,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from screenshots import BACKGROUND, FOREGROUND, ROOT, capture, segments
+from screenshots import BACKGROUND, FOREGROUND, ROOT, capture, greeting, segments
 
 # (the command typed, the arguments run, frames to show the output, seconds of a live view);
 # notifications are off, and "live --once" draws one second of the dashboard.
@@ -47,6 +47,7 @@ TITLE_BAR = 34
 FPS = 12
 TYPING_FRAMES_PER_CHARACTER = 1
 PAUSE_FRAMES = 5
+GREETING_FRAMES = 40  # the greeting of a new terminal
 FONT_FILES = (
     "C:/Windows/Fonts/CascadiaMono.ttf",
     "C:/Windows/Fonts/consola.ttf",
@@ -197,12 +198,16 @@ def frames() -> list[Image.Image]:
     rows = max(len(screen) for screens in outputs for screen in screens) + 3  # command, output, blank, prompt
     terminal = Terminal(columns, rows)
     images: list[Image.Image] = []
+    # A new terminal opens and greets; then the commands are typed.
+    welcome = greeting(now, width=columns).split("\n")
+    images += [terminal.frame([*welcome, _prompt("")], cursor=(2, len(welcome)))] * GREETING_FRAMES
     start = 0  # the first frame that shows the output of the first command
     for (command, _, hold, seconds), screens in zip(SCENES, outputs, strict=True):
+        above = welcome if not start else []  # the first command is typed below the greeting
         for length in range(len(command) + 1):
             for _ in range(TYPING_FRAMES_PER_CHARACTER):
-                images.append(terminal.frame([_prompt(command[:length])], cursor=(2 + length, 0)))
-        images += [terminal.frame([_prompt(command)], cursor=(2 + len(command), 0))] * PAUSE_FRAMES
+                images.append(terminal.frame([*above, _prompt(command[:length])], cursor=(2 + length, len(above))))
+        images += [terminal.frame([*above, _prompt(command)], cursor=(2 + len(command), len(above)))] * PAUSE_FRAMES
         start = start or len(images)
         if seconds:  # a live view: the screen is cleared and redrawn every second
             for screen in screens:
