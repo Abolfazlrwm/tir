@@ -129,7 +129,8 @@ tir setup
 ```
 
 **Arch Linux**: the package is in [packaging/aur](packaging/aur) (`makepkg -si` there), and on
-its way to the AUR as `tir`; winget (`Abolfazlrwm.tir`) is on its way too, see [packaging](packaging/README.md).
+its way to the AUR as `tir`. **winget**: `Abolfazlrwm.tir` is [in review](https://github.com/microsoft/winget-pkgs/pull/525621).
+See [packaging](packaging/README.md).
 
 The install scripts install tir for your user only and then run `tir setup`, which shows the greeting in every
 new terminal. The first one puts a single file in `~/.local/share/tir` and the `tir` command in

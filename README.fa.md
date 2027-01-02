@@ -108,7 +108,8 @@ tir setup
 <div dir="rtl">
 
 **آرچ لینوکس**: بسته در [packaging/aur](packaging/aur) است (آنجا `makepkg -si`) و به‌زودی در AUR با نام `tir`؛
-winget (‏`Abolfazlrwm.tir`) هم در راه است ([packaging](packaging/README.md) را ببینید).
+winget (‏`Abolfazlrwm.tir`) هم [در حال بررسی](https://github.com/microsoft/winget-pkgs/pull/525621) است
+([packaging](packaging/README.md) را ببینید).
 
 اسکریپت‌های نصب tir را فقط برای کاربر شما نصب می‌کنند و بعد `tir setup` را اجرا می‌کنند تا در هر ترمینال تازه خوش‌آمد
 ببینید. اولی یک فایل در `~/.local/share/tir` و دستور `tir` را در `~/.local/bin` می‌گذارد؛ دومی tir را در
