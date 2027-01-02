@@ -1,0 +1,24 @@
+{
+    "version": "27.01.02.2",
+    "description": "Iran's calendar in your terminal: Jalali, Gregorian and Hijri dates, holidays, prayer times",
+    "homepage": "https://abolfazlrwm.github.io/tir/",
+    "license": "BSD-3-Clause",
+    "notes": "Be greeted in every new terminal: tir setup",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/Abolfazlrwm/tir/releases/download/v27.01.02.2/tir-windows-x64.zip",
+            "hash": "a39d61c63842495a98cac6737395448d83476cf6679a53fda0a1fcc421a869a0"
+        }
+    },
+    "bin": "tir.exe",
+    "checkver": {
+        "github": "https://github.com/Abolfazlrwm/tir"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/Abolfazlrwm/tir/releases/download/v$version/tir-windows-x64.zip"
+            }
+        }
+    }
+}

@@ -71,3 +71,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "$GITHUB_REF_NAME" tir-windows-x64.zip tir-windows-x64.exe
+      - name: Update the Scoop bucket
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          hash="$(sha256sum tir-windows-x64.zip | cut -d ' ' -f 1)"
+          git fetch --depth=1 origin main
+          git switch --force-create main FETCH_HEAD
+          python scripts/scoop.py "$version" "$hash"
+          if git diff --quiet; then
+            echo "The Scoop bucket already has tir $version"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --quiet -am "build: tir $version in the Scoop bucket"
+          git push origin main
