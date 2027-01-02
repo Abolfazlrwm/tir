@@ -297,12 +297,17 @@ def desktop_entry(command: Sequence[str]) -> str:
     )
 
 
+ENVIRONMENT = ("HOME", "TIR_CONFIG_DIR", "TIR_CACHE_DIR", "TIR_CITY", "TIR_PERSIAN", "XDG_CONFIG_HOME")
+
+
 def launch_agent(command: Sequence[str]) -> bytes:
+    """The launch agent of macOS; the watcher sees the folders of the shell that set it up."""
     import plistlib
 
     agent = {
         "Label": LABEL,
         "ProgramArguments": list(command),
+        "EnvironmentVariables": {name: os.environ[name] for name in ENVIRONMENT if os.environ.get(name)},
         "RunAtLoad": True,
         "KeepAlive": {"SuccessfulExit": False},
         "ProcessType": "Background",
@@ -398,7 +403,12 @@ def install(command: Sequence[str] | None = None, start_now: bool = True) -> str
         stop()
         if sys.platform == "darwin":
             _run(["launchctl", "unload", str(agent_file())])
-            if not _run(["launchctl", "load", "-w", str(agent_file())]):
+            loaded = _run(["launchctl", "load", "-w", str(agent_file())])
+            for _ in range(10 if loaded else 0):  # launchd starts it in a moment
+                if running() is not None:
+                    break
+                time.sleep(0.5)
+            if running() is None:  # no session of launchd here: start it all the same
                 start(command)
         else:
             start(command)

@@ -169,6 +169,7 @@ class LoginTest(NotifierCase):
             self.assertEqual(
                 (agent["Label"], agent["ProgramArguments"], agent["RunAtLoad"]), (notifier.LABEL, command, True)
             )
+            self.assertEqual(agent["EnvironmentVariables"]["TIR_CACHE_DIR"], os.environ["TIR_CACHE_DIR"])
             with mock.patch.object(notifier, "_run", return_value=True) as run:
                 self.assertTrue(notifier.uninstall())
             run.assert_called_once()

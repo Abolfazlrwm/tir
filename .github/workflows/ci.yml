@@ -159,7 +159,9 @@ jobs:
           tir="$HOME/.local/bin/tir"
           "$tir" notify install
           sleep 5
-          "$tir" notify --json | python -c "import json, sys; status = json.load(sys.stdin); assert status['installed'] and status['running'], status"
+          status="$("$tir" notify --json)"
+          echo "$status"
+          echo "$status" | python -c "import json, sys; status = json.load(sys.stdin); assert status['installed'] and status['running'], status"
           "$tir" notify remove
           "$tir" notify --json | python -c "import json, sys; status = json.load(sys.stdin); assert not status['installed'] and not status['running'], status"
       - name: Remove it
