@@ -88,6 +88,15 @@ jobs:
           tir completion zsh
           tir completion fish
           tir completion powershell
+          tir --offline agenda 60
+          tir agenda 30 --fa
+          tir prompt
+          tir prompt "{weekday} {jd} {jmonth} {azan_time}"
+          tir prompt --print starship
+          tir notify --json
+          tir --offline azan gonbad --fa
+          printf 'BEGIN:VCALENDAR\nBEGIN:VEVENT\nSUMMARY:Test\nDTSTART;VALUE=DATE:20991231\nEND:VEVENT\nEND:VCALENDAR\n' > test.ics
+          tir events import test.ics
 
   startup:
     name: Terminal startup on ${{ matrix.os }}
@@ -145,6 +154,14 @@ jobs:
           fish -c 'complete -C "tir bro"' | grep -q "^browse"
           # zsh: once compinit has run, at the first prompt
           zsh -i -c 'autoload -Uz compinit && compinit -u && _tir_completion && print -r -- ${_comps[tir]}' 2>/dev/null | grep -q _tir
+      - name: Notifications in the background
+        run: |
+          tir="$HOME/.local/bin/tir"
+          "$tir" notify install
+          sleep 5
+          "$tir" notify --json | python -c "import json, sys; status = json.load(sys.stdin); assert status['installed'] and status['running'], status"
+          "$tir" notify remove
+          "$tir" notify --json | python -c "import json, sys; status = json.load(sys.stdin); assert not status['installed'] and not status['running'], status"
       - name: Remove it
         run: |
           "$HOME/.local/bin/tir" setup --remove
@@ -162,7 +179,7 @@ jobs:
       - name: Build tir for Windows
         run: |
           python -m pip install pyinstaller
-          pyinstaller --onedir --console --name tir --paths . scripts/pyinstaller_entry.py
+          pyinstaller --distpath dist scripts/tir.spec
           Compress-Archive -Path dist\tir\* -DestinationPath tir-windows-x64.zip
       - name: Install with the install script
         run: |
@@ -176,6 +193,54 @@ jobs:
           if ($found -notcontains 'browse') { throw "Tab does not complete tir bro: $found" }
           & "$env:LOCALAPPDATA\Programs\tir\tir.exe" greet
           & "$env:LOCALAPPDATA\Programs\tir\tir.exe" setup --remove
+      - name: Notifications in the background
+        run: |
+          $tir = "$env:LOCALAPPDATA\Programs\tir\tir.exe"
+          & $tir notify install
+          Start-Sleep -Seconds 5
+          $status = & $tir notify --json | ConvertFrom-Json
+          if (-not $status.installed) { throw "tir notify does not start at login" }
+          if (-not $status.running) { throw "tir notify does not run" }
+          $process = Get-Process -Id $status.running
+          if ($process.ProcessName -ne "tirw") { throw "tir notify runs as $($process.ProcessName), not tirw" }
+          & $tir notify remove
+          $status = & $tir notify --json | ConvertFrom-Json
+          if ($status.installed -or $status.running) { throw "tir notify was not removed" }
+
+  aur:
+    name: AUR package
+    runs-on: ubuntu-latest
+    container: archlinux:base
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build it with makepkg
+        run: |
+          pacman -Syu --noconfirm --needed base-devel python python-build python-installer python-setuptools python-wheel
+          useradd --create-home builder
+          cp -r packaging/aur /home/builder/tir
+          chown -R builder /home/builder/tir
+          cd /home/builder/tir
+          su builder -c "makepkg --printsrcinfo" | diff - .SRCINFO
+          su builder -c "makepkg --noconfirm"
+          pacman -U --noconfirm tir-*.pkg.tar.zst
+          tir --version
+          tir --offline -q -H
+
+  homebrew:
+    name: Homebrew formula
+    runs-on: macos-latest
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install it from the tap
+        run: |
+          brew tap abolfazlrwm/tir "$GITHUB_WORKSPACE"
+          brew install abolfazlrwm/tir/tir
+          tir --version
+          tir --offline greet
+          brew test abolfazlrwm/tir/tir
 
   build:
     name: Build the package

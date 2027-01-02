@@ -53,7 +53,7 @@ jobs:
       - name: Build tir for Windows
         run: |
           python -m pip install pyinstaller
-          pyinstaller --onedir --console --name tir --paths . --distpath onedir scripts/pyinstaller_entry.py
+          pyinstaller --distpath onedir scripts/tir.spec
           pyinstaller --onefile --console --name tir --paths . --distpath onefile scripts/pyinstaller_entry.py
           Compress-Archive -Path onedir\tir\* -DestinationPath tir-windows-x64.zip
           Copy-Item onefile\tir.exe tir-windows-x64.exe
@@ -62,6 +62,8 @@ jobs:
           .\tir-windows-x64.exe --version
           .\tir-windows-x64.exe --offline -q -H
           .\onedir\tir\tir.exe --offline greet
+          $windowless = Start-Process -FilePath .\onedir\tir\tirw.exe -ArgumentList "notify", "status" -Wait -PassThru
+          if ($windowless.ExitCode -ne 0) { throw "tirw.exe failed" }
           $env:TIR_DOWNLOAD_URL = "$PWD\tir-windows-x64.zip"
           $env:TIR_NO_SETUP = "1"
           Get-Content -Raw site\install.ps1 | Invoke-Expression
@@ -71,19 +73,84 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "$GITHUB_REF_NAME" tir-windows-x64.zip tir-windows-x64.exe
-      - name: Update the Scoop bucket
-        shell: bash
+
+  packages:
+    name: Scoop, Homebrew, AUR and winget
+    needs: windows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Download the files of the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "$GITHUB_REF_NAME" --dir release
+      - name: Write the package files
         run: |
           version="${GITHUB_REF_NAME#v}"
-          hash="$(sha256sum tir-windows-x64.zip | cut -d ' ' -f 1)"
-          git fetch --depth=1 origin main
-          git switch --force-create main FETCH_HEAD
-          python scripts/scoop.py "$version" "$hash"
+          python scripts/packages.py "$version" release
           if git diff --quiet; then
-            echo "The Scoop bucket already has tir $version"
+            echo "The package files already have tir $version"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit --quiet -am "build: tir $version in the Scoop bucket"
-          git push origin main
+          git commit --quiet -am "build: tir $version in Scoop, Homebrew, the AUR and winget"
+          git push origin HEAD:main
+      - name: Publish to the AUR
+        env:
+          AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
+        if: env.AUR_SSH_KEY != ''
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$AUR_SSH_KEY" > ~/.ssh/aur
+          chmod 600 ~/.ssh/aur
+          ssh-keyscan -t ed25519 aur.archlinux.org >> ~/.ssh/known_hosts
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/aur"
+          git clone ssh://aur@aur.archlinux.org/tir.git aur
+          cp packaging/aur/PKGBUILD packaging/aur/.SRCINFO aur/
+          cd aur
+          git config user.name "Abolfazl Ranjbaran"
+          git config user.email "206173650+Abolfazlrwm@users.noreply.github.com"
+          git add PKGBUILD .SRCINFO
+          git diff --cached --quiet || git commit -m "tir ${GITHUB_REF_NAME#v}"
+          git push origin HEAD:master
+
+  winget:
+    name: winget
+    needs: windows
+    if: vars.WINGET == 'on'
+    runs-on: windows-latest
+    env:
+      WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+    steps:
+      - name: Send the new version to winget
+        run: |
+          $version = "$env:GITHUB_REF_NAME".TrimStart("v")
+          $url = "https://github.com/Abolfazlrwm/tir/releases/download/v$version/tir-windows-x64.zip"
+          Invoke-WebRequest https://aka.ms/wingetcreate/latest -OutFile wingetcreate.exe
+          .\wingetcreate.exe update Abolfazlrwm.tir --version $version --urls $url --submit --token $env:WINGET_TOKEN
+
+  pypi:
+    name: PyPI
+    needs: release
+    if: vars.PYPI == 'on'
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Build tir as tir-calendar ("tir" is taken on PyPI)
+        run: |
+          sed -i 's/^name = "tir"$/name = "tir-calendar"/' pyproject.toml
+          python -m pip install build
+          python -m build
+      - uses: pypa/gh-action-pypi-publish@release/v1

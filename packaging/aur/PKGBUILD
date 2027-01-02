@@ -1,0 +1,31 @@
+# Maintainer: Abolfazl Ranjbaran <206173650+Abolfazlrwm@users.noreply.github.com>
+# Written by scripts/packages.py of https://github.com/Abolfazlrwm/tir for each release.
+pkgname=tir
+pkgver=27.01.02.3
+_pyver=27.1.2.3
+pkgrel=1
+pkgdesc="Iran's calendar in your terminal: Jalali, Gregorian and Hijri dates, holidays, prayer times"
+arch=('any')
+url='https://github.com/Abolfazlrwm/tir'
+license=('BSD-3-Clause')
+depends=('python')
+makedepends=('python-build' 'python-installer' 'python-setuptools' 'python-wheel')
+optdepends=('libnotify: desktop notifications')
+source=("https://github.com/Abolfazlrwm/tir/releases/download/v$pkgver/tir-$_pyver.tar.gz")
+sha256sums=('613574df58949ea3980635ebd8952edc1f54c59da499dadc941323806f2b62d6')
+
+build() {
+  cd "tir-$_pyver"
+  python -m build --wheel --no-isolation
+}
+
+check() {
+  cd "tir-$_pyver"
+  PYTHONPATH="$PWD" python -m tir --version
+}
+
+package() {
+  cd "tir-$_pyver"
+  python -m installer --destdir="$pkgdir" dist/*.whl
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

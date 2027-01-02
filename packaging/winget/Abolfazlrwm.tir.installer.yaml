@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json
+PackageIdentifier: Abolfazlrwm.tir
+PackageVersion: 27.01.02.3
+InstallerType: zip
+NestedInstallerType: portable
+NestedInstallerFiles:
+- RelativeFilePath: tir.exe
+  PortableCommandAlias: tir
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/Abolfazlrwm/tir/releases/download/v27.01.02.3/tir-windows-x64.zip
+  InstallerSha256: 8C7E5D046B36B9714811DC9D15057DA3193BC60752D502911CDAFA52BDD59921
+ManifestType: installer
+ManifestVersion: 1.10.0
