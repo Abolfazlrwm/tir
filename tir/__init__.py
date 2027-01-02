@@ -9,7 +9,7 @@ Besides the ``tir`` command, the package can be used from Python::
     datetime.date(2026, 3, 21)
 """
 
-__version__ = "27.01.02.2"
+__version__ = "27.01.02.3"
 __description__ = (
     "Iran's calendar in your terminal: Jalali, Gregorian and Hijri dates, holidays, prayer times "
     "and Nowruz, and a greeting in every new terminal, powered by time.ir"

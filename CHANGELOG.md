@@ -6,6 +6,35 @@ the original tir.
 
 ## [Unreleased]
 
+## [27.01.02.3] - 2027-01-02
+
+### Added
+
+- `tir browse`, also `tir cal -i`: a calendar to walk through with the arrow keys (a day, a week or
+  a month at a time; T for today, Q to quit), with each day's three dates, holidays, events, your
+  events, prayer times and the phase of the moon.
+- `tir fal`: a fal of Hafez, a ghazal at random from ganjoor.net, couplet by couplet in two columns.
+- Persian text reads right in every terminal: where the terminal cannot join the letters and write
+  right to left, as in Windows Terminal, tir does it for holiday names, events and poems; GNOME
+  Terminal, Konsole and the Terminal of macOS get the text as it is. The setting `persian` (`auto`,
+  `visual` or `logical`) and `TIR_PERSIAN` choose.
+- Themes: `tir themes` shows them and `tir config theme nord` chooses one (`default`, `nord`,
+  `dracula`, `gruvbox`, or `mono` without colors).
+- Tab completion for PowerShell, bash, zsh and fish, installed by `tir setup` (run it again to get
+  it); `tir completion SHELL` prints the script.
+- `tir update`: installs the latest version the way tir was installed (pip, pipx or `tir.pyz`; with
+  Scoop and the Windows program, it tells what to run). Once a week, with the background refresh of
+  the calendar, tir looks for a new version, and the greeting tells when one is out
+  (`tir config update_check off` stops it). `tir doctor` shows the latest version.
+- A Scoop bucket: `scoop bucket add tir https://github.com/Abolfazlrwm/tir`, then `scoop install tir`.
+- The live dashboard shows the phase of the moon.
+
+### Changed
+
+- The lines that `tir setup` adds to bash and zsh also load the Tab completion in interactive
+  shells; run `tir setup` again to update them.
+- When its output is not a terminal, tir takes its width from `COLUMNS`.
+
 ## [27.01.02.2] - 2027-01-02
 
 ### Changed
@@ -148,7 +177,8 @@ A new tir for the new time.ir, with many new features.
 
 - The format of the month names.
 
-[Unreleased]: https://github.com/Abolfazlrwm/tir/compare/v27.01.02.2...HEAD
+[Unreleased]: https://github.com/Abolfazlrwm/tir/compare/v27.01.02.3...HEAD
+[27.01.02.3]: https://github.com/Abolfazlrwm/tir/compare/v27.01.02.2...v27.01.02.3
 [27.01.02.2]: https://github.com/Abolfazlrwm/tir/compare/v27.01.02.1...v27.01.02.2
 [27.01.02.1]: https://github.com/Abolfazlrwm/tir/compare/v27.01.02...v27.01.02.1
 [27.01.02]: https://github.com/Abolfazlrwm/tir/compare/v27.01.01.1...v27.01.02
