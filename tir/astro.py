@@ -152,3 +152,30 @@ def coming_nowruz(today: datetime.date) -> tuple[int, int] | None:
 def to_minute(moment: datetime.datetime) -> datetime.datetime:
     """Rounds a moment to the nearest minute."""
     return (moment + datetime.timedelta(seconds=30)).replace(second=0, microsecond=0)
+
+
+# The moon
+
+SYNODIC_MONTH = 29.530588853  # days from one new moon to the next, on average
+_NEW_MOON = datetime.datetime(2000, 1, 6, 18, 14)  # a new moon, in universal time
+MOON_PHASES = (
+    "New moon",
+    "Waxing crescent",
+    "First quarter",
+    "Waxing gibbous",
+    "Full moon",
+    "Waning gibbous",
+    "Last quarter",
+    "Waning crescent",
+)
+
+
+def moon(moment: datetime.datetime) -> tuple[str, float, float]:
+    """The moon at a moment of Iran time: (its phase, the lit fraction, its age in days).
+
+    The mean motion of the moon is used, which is within about half a day of the true phases.
+    """
+    universal = moment - IRAN_STANDARD_TIME
+    age = ((universal - _NEW_MOON).total_seconds() / 86400) % SYNODIC_MONTH
+    lit = (1 - math.cos(2 * math.pi * age / SYNODIC_MONTH)) / 2
+    return MOON_PHASES[int(age / SYNODIC_MONTH * 8 + 0.5) % 8], lit, age

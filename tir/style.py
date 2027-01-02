@@ -39,6 +39,75 @@ THEME: dict[str, str] = {
     "bar_todo": "\033[90m",  # grey
     "note": "\033[90m",  # grey
     "link": "\033[36m",  # cyan
+    "selected_cell": "\033[1;30;45m",  # black on magenta: the day chosen in tir browse
+}
+
+
+def _palette(blue: str, cyan: str, magenta: str, yellow: str, green: str, red: str, grey: str) -> dict[str, str]:
+    """A theme from seven colors of 256 ("38;5;N")."""
+
+    def color(code: str, bold: bool = False) -> str:
+        return f"\033[{'1;' if bold else ''}38;5;{code}m"
+
+    def cell(code: str) -> str:
+        return f"\033[1;38;5;16;48;5;{code}m"
+
+    return {
+        "label": "\033[2m",
+        "weekday": color(blue, True),
+        "day": color(cyan, True),
+        "month_name": color(magenta, True),
+        "month": color(yellow, True),
+        "year": color(cyan),
+        "spring": color(green, True),
+        "summer": color(red, True),
+        "autumn": color(yellow, True),
+        "winter": color(cyan, True),
+        "time": color(red, True),
+        "title": "\033[1m",
+        "header": color(cyan, True),
+        "border": color(grey),
+        "normal": "\033[1m",
+        "other_month": color(grey),
+        "holiday": color(red, True),
+        "today": color(green, True),
+        "today_cell": cell(green),
+        "small": "\033[2m",
+        "accent": color(magenta, True),
+        "good": color(green, True),
+        "bar_done": color(green),
+        "bar_todo": color(grey),
+        "note": color(grey),
+        "link": color(cyan),
+        "selected_cell": cell(magenta),
+    }
+
+
+# Without colors: bold, dim, underline and reverse only, for any background.
+MONO: dict[str, str] = dict.fromkeys(THEME, "\x1b[1m")
+MONO.update(
+    {
+        "label": "\033[2m",
+        "border": "\033[2m",
+        "other_month": "\033[2m",
+        "small": "\033[2m",
+        "note": "\033[2m",
+        "bar_todo": "\033[2m",
+        "holiday": "\033[1;4m",
+        "summer": "\033[1;4m",
+        "time": "\033[1;4m",
+        "today_cell": "\033[7m",
+        "selected_cell": "\033[1;4;7m",
+        "link": "\033[4m",
+    }
+)
+
+THEMES: dict[str, dict[str, str]] = {
+    "default": THEME,
+    "nord": _palette(blue="110", cyan="116", magenta="139", yellow="222", green="150", red="174", grey="60"),
+    "dracula": _palette(blue="141", cyan="117", magenta="212", yellow="228", green="84", red="203", grey="61"),
+    "gruvbox": _palette(blue="109", cyan="108", magenta="175", yellow="214", green="142", red="167", grey="245"),
+    "mono": MONO,
 }
 
 UNICODE_GLYPHS: dict[str, str] = {
@@ -84,11 +153,25 @@ ASCII_GLYPHS: dict[str, str] = {
 
 
 class Painter:
-    """Wraps text in the escape codes of a style; leaves it as is without a theme."""
+    """Wraps text in the escape codes of a style; leaves it as is without a theme.
 
-    def __init__(self, theme: dict[str, str] | None = None, glyphs: dict[str, str] | None = None):
+    ``persian`` is "visual" for terminals that cannot write right to left (see ``tir.persian``).
+    """
+
+    def __init__(
+        self, theme: dict[str, str] | None = None, glyphs: dict[str, str] | None = None, persian: str = "logical"
+    ):
         self.theme = theme
         self.glyphs = glyphs or UNICODE_GLYPHS
+        self.persian = persian
+
+    def fa(self, text: str) -> str:
+        """Persian text as this terminal can show it."""
+        if self.persian != "visual":
+            return text
+        from .persian import display
+
+        return display(text, "visual")
 
     @property
     def colored(self) -> bool:
@@ -151,11 +234,26 @@ def supports_unicode(stream: TextIO | None = None) -> bool:
     return True
 
 
-def painter(colors: bool = True, unicode: bool = True, stream: TextIO | None = None) -> Painter:
-    """A painter for the output: colors and Unicode when wanted and supported."""
-    theme = THEME if use_colors(colors, stream) else None
+def painter(
+    colors: bool = True,
+    unicode: bool = True,
+    stream: TextIO | None = None,
+    theme: str = "default",
+    persian: str = "auto",
+) -> Painter:
+    """A painter for the output: colors, Unicode and visual Persian when wanted and supported.
+
+    Persian text is written in visual order only on a terminal; files and pipes get it as it is.
+    """
+    stream = stream or sys.stdout
+    palette = THEMES.get(theme, THEME) if use_colors(colors, stream) else None
     glyphs = UNICODE_GLYPHS if unicode and supports_unicode(stream) else ASCII_GLYPHS
-    return Painter(theme, glyphs)
+    mode = "logical"
+    if getattr(stream, "isatty", lambda: False)():
+        from .persian import terminal_mode
+
+        mode = terminal_mode(persian)
+    return Painter(palette, glyphs, mode)
 
 
 def prepare_output() -> None:

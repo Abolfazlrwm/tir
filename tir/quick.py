@@ -170,6 +170,7 @@ def render(
             next_time(facts, now) if part == "azan" else tahvil(facts, now) if part == "tahvil" else part
             for part in line
         ]
+        parts = [[[paint.fa(text), style] for text, style in part] for part in parts]
         lengths = [sum(len(text) for text, _ in part) for part in parts]
         while len(parts) > 1 and sum(lengths) + (len(dot) + 2) * (len(parts) - 1) > room:
             parts.pop()
@@ -179,10 +180,13 @@ def render(
 
 
 def terminal_width(default: int = 80) -> int:
+    """The width of the terminal; without one, $COLUMNS or ``default``."""
     try:
         return os.get_terminal_size(sys.stdout.fileno()).columns or default
     except (AttributeError, OSError, ValueError):
-        return default
+        pass
+    columns = os.environ.get("COLUMNS", "")
+    return int(columns) if columns.isdigit() and int(columns) > 0 else default
 
 
 def main(arguments: list[str]) -> int | None:
@@ -198,7 +202,12 @@ def main(arguments: list[str]) -> int | None:
     if once and read_stamp(GREETED_FILE) == today:
         return 0
     prepare_output()
-    paint = painter("-C" not in arguments and "--color" not in arguments, "--ascii" not in arguments)
+    paint = painter(
+        "-C" not in arguments and "--color" not in arguments,
+        "--ascii" not in arguments,
+        theme=str(facts.get("theme", "default")),
+        persian=str(facts.get("persian", "auto")),
+    )
     short = "-1" in arguments or "--short" in arguments or bool(facts.get("short"))
     try:
         text = "\n".join(render(facts, now, paint, short, terminal_width()))

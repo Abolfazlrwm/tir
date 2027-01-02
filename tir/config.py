@@ -31,6 +31,16 @@ SETTINGS: tuple[Setting, ...] = (
     Setting("greeting", "full", "what tir greet shows: two lines (full) or one (short)", ("full", "short")),
     Setting("greeting_once", "off", "greet in the first terminal of the day only", ("on", "off")),
     Setting("reminders", "7", "how many days ahead the greeting shows your events (0-60)"),
+    Setting(
+        "theme", "default", "colors of tir (tir themes shows them)", ("default", "nord", "dracula", "gruvbox", "mono")
+    ),
+    Setting(
+        "persian",
+        "auto",
+        "Persian text: visual for terminals that cannot write right to left, logical for those that can",
+        ("auto", "visual", "logical"),
+    ),
+    Setting("update_check", "on", "look for a new version of tir once a week", ("on", "off")),
 )
 _BY_KEY = {setting.key: setting for setting in SETTINGS}
 _loaded: dict[str, str] | None = None

@@ -26,6 +26,7 @@ from .model import (
     saturday_based_weekday,
     solar_season,
 )
+from .persian import width as text_width
 from .style import Painter
 
 STYLES = ("modern", "classic", "compact")
@@ -160,8 +161,8 @@ def month_title(calendar: MonthCalendar, paint: Painter) -> str:
 # Modern calendar
 
 
-def _markers(day: CalendarDay, width: int = CELL_WIDTH) -> str:
-    """The Jalali day centered in a cell; without colors [10] is today and *13* a holiday."""
+def _markers(day: CalendarDay, width: int = CELL_WIDTH, selected: bool = False) -> str:
+    """The Jalali day centered in a cell; without colors [10] is today, *13* a holiday and >14< chosen."""
     number = str(day.solar)
     cell = [" "] * width
     end = width // 2 + 1  # the last digit is at the same place in every cell
@@ -174,14 +175,19 @@ def _markers(day: CalendarDay, width: int = CELL_WIDTH) -> str:
         left, right = left - 1, right + 1
     if holiday:
         cell[left - 1], cell[right] = "*", "*"
+        left, right = left - 1, right + 1
+    if selected and left > 0 and right < width:
+        cell[left - 1], cell[right] = ">", "<"
     return "".join(cell)
 
 
-def _modern_big(day: CalendarDay, paint: Painter) -> str:
+def _modern_big(day: CalendarDay, paint: Painter, selected: bool = False) -> str:
     if not paint.colored:
-        return _markers(day)
+        return _markers(day, selected=selected)
     number = str(day.solar).rjust(2)
     text = " " * 3 + number + " " * 3
+    if selected:
+        return paint(text, "selected_cell")
     if day.is_today:
         return paint(text, "today_cell")
     if not day.in_month:
@@ -189,15 +195,20 @@ def _modern_big(day: CalendarDay, paint: Painter) -> str:
     return paint(text, "holiday" if day.is_day_off else "normal")
 
 
-def _modern_small(day: CalendarDay, paint: Painter) -> str:
+def _modern_small(day: CalendarDay, paint: Painter, selected: bool = False) -> str:
     hijri = f"{day.hijri:>2}" if day.hijri is not None else "  "
     text = f" {hijri}  {day.gregorian:>2} "
+    if selected and paint.colored:
+        return paint(text, "selected_cell")
     if day.is_today:
         return paint(text, "today_cell")
     return paint(text, "small" if day.in_month else "other_month")
 
 
-def modern_calendar(calendar: MonthCalendar, paint: Painter, title: bool = True) -> list[str]:
+def modern_calendar(
+    calendar: MonthCalendar, paint: Painter, title: bool = True, selected: int | None = None
+) -> list[str]:
+    """A month in a grid; ``selected`` is a day of the month to mark (in tir browse)."""
     glyph = paint.glyph
     line = glyph("horizontal") * CELL_WIDTH
     vertical = paint(glyph("vertical"), "border")
@@ -213,8 +224,17 @@ def modern_calendar(calendar: MonthCalendar, paint: Painter, title: bool = True)
     for start in range(0, len(calendar.days), 7):
         week = calendar.days[start : start + 7]
         lines.append(separator)
-        lines.append(vertical + vertical.join(_modern_big(day, paint) for day in week) + vertical)
-        lines.append(vertical + vertical.join(_modern_small(day, paint) for day in week) + vertical)
+        chosen = [day.in_month and day.solar == selected for day in week]
+        lines.append(
+            vertical
+            + vertical.join(_modern_big(day, paint, mark) for day, mark in zip(week, chosen, strict=True))
+            + vertical
+        )
+        lines.append(
+            vertical
+            + vertical.join(_modern_small(day, paint, mark) for day, mark in zip(week, chosen, strict=True))
+            + vertical
+        )
     lines.append(paint(glyph("bottom_left") + glyph("bottom_tee").join([line] * 7) + glyph("bottom_right"), "border"))
     if not paint.colored:
         lines.append("[10] = today, *10* = official holiday")
@@ -383,7 +403,7 @@ def holiday_line(holiday: Holiday | None, today: datetime.date, paint: Painter, 
         paint("Next holiday:", "label"),
         paint(f"{WEEKDAYS[info.weekday]} {info.day} {SOLAR_MONTHS[info.month - 1]}", "holiday"),
         dot,
-        holiday.label(persian),
+        paint.fa(holiday.label(persian)),
         dot,
         paint(relative_days((date - today).days), "accent"),
     )
@@ -413,9 +433,9 @@ def event_lines(events: Sequence[Event], paint: Painter, empty: str = "No events
     lines = []
     for event in events:
         if event.is_holiday:
-            lines.append("  * " + paint(event.title, "holiday") + paint(" [holiday]", "note"))
+            lines.append("  * " + paint(paint.fa(event.title), "holiday") + paint(" [holiday]", "note"))
         else:
-            lines.append("  - " + event.title)
+            lines.append("  - " + paint.fa(event.title))
     return lines
 
 
@@ -426,7 +446,7 @@ def month_event_lines(calendar: MonthCalendar, paint: Painter) -> list[str]:
     for event in sorted(calendar.events, key=lambda item: item.day):
         date = f"{event.day:>2} {SOLAR_MONTHS[event.month - 1]}"
         style = "holiday" if event.is_holiday else "normal"
-        lines.append("  " + paint(date.ljust(14), style) + event.title)
+        lines.append("  " + paint(date.ljust(14), style) + paint.fa(event.title))
     return lines
 
 
@@ -456,7 +476,7 @@ def holidays_view(
         when = "passed" if days < 0 else relative_days(days)
         solar = f"{WEEKDAYS[info.weekday]:>9}  {info.day:>2} {SOLAR_MONTHS[info.month - 1]:<11}"
         gregorian = f"{date.day:>2} {GREGORIAN_MONTHS[date.month - 1][:3]} {date.year}"
-        row = f"  {solar}  {gregorian}  {when:<11}  {holiday.label(persian)}"
+        row = f"  {solar}  {gregorian}  {when:<11}  {paint.fa(holiday.label(persian))}"
         if days < 0:
             lines.append(paint(row, "note"))
         elif date == next_date:
@@ -504,7 +524,8 @@ def convert_view(
         day_events = calendar.events_on(info.day)
         if day is not None and day.is_holiday:
             titles = [event.title for event in day_events if event.is_holiday] or [event.title for event in day_events]
-            rows.append(("Holiday", paint(Holiday(info.year, info.month, info.day, titles).label(), "holiday")))
+            label = Holiday(info.year, info.month, info.day, titles).label()
+            rows.append(("Holiday", paint(paint.fa(label), "holiday")))
     if saturday_based_weekday(date) == 6:
         rows.append(("Weekend", "Jom'eh (Friday)"))
     lines = ["{} {}".format(paint(label.ljust(9), "label"), value) for label, value in rows]
@@ -530,9 +551,10 @@ def prayer_view(times: prayer.PrayerTimes, now: datetime.datetime, paint: Painte
     )
     lines = [header, ""]
     upcoming = prayer.next_prayer(times, now) if times.date == now.date() else None
-    width = max(len(persian_name if persian else name) for _, name, persian_name in prayer.PRAYERS)
-    for key, name, persian_name in prayer.PRAYERS:
-        label = (persian_name if persian else name).ljust(width)
+    labels = {key: paint.fa(persian_name) if persian else name for key, name, persian_name in prayer.PRAYERS}
+    width = max(text_width(label) for label in labels.values())
+    for key, _, _ in prayer.PRAYERS:
+        label = labels[key] + " " * (width - text_width(labels[key]))
         row = "  {}  {}".format(paint(label, "label"), paint(times.times[key], "time"))
         if upcoming is not None and upcoming[0] == key:
             row += "  {} {}".format(
@@ -680,7 +702,10 @@ def nowruz_view(year: int, moment: datetime.datetime, now: datetime.datetime, pa
 
 def reminders_line(items: Sequence[tuple[datetime.date, str]], today: datetime.date, paint: Painter) -> str:
     """e.g. "Reminders:    Sara's birthday (35) today  ·  Rent in 3 days"."""
-    parts = [paint(title, "title") + " " + paint(relative_days((date - today).days), "accent") for date, title in items]
+    parts = [
+        paint(paint.fa(title), "title") + " " + paint(relative_days((date - today).days), "accent")
+        for date, title in items
+    ]
     dot = paint.glyph("dot")
     return paint("Reminders:".ljust(len("Next holiday:")), "label") + " " + f"  {dot}  ".join(parts)
 
@@ -700,14 +725,14 @@ def events_view(
         ]
     for number, date, title, repeat in rows:
         if date is None:
-            lines.append(paint(f"  {number:>2}  {'passed':<11}  {'':<22}{title}", "note"))
+            lines.append(paint(f"  {number:>2}  {'passed':<11}  {'':<22}{paint.fa(title)}", "note"))
             continue
         info = jalali.date_info(date)
         when = relative_days((date - today).days)
         day = f"{WEEKDAYS[info.weekday]} {info.day} {SOLAR_MONTHS[info.month - 1]}"
         kind = paint(f"  ({repeat})", "note") if repeat != "once" else ""
         style = "accent" if date == today else "normal"
-        lines.append(f"  {number:>2}  {paint(f'{when:<11}', style)}  {day:<22}{title}{kind}")
+        lines.append(f"  {number:>2}  {paint(f'{when:<11}', style)}  {day:<22}{paint.fa(title)}{kind}")
     return lines
 
 

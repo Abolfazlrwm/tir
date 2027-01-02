@@ -112,8 +112,8 @@ def _powershell_quote_all(parts: Sequence[str]) -> str:
     return " ".join(_powershell_quote(part) for part in parts)
 
 
-def snippet(shell: str, launch: Launch) -> list[str]:
-    """The lines that tir adds for a shell, to run ``tir greet``."""
+def snippet(shell: str, launch: Launch, completion: str | None = None) -> list[str]:
+    """The lines that tir adds for a shell, to run ``tir greet``; ``completion`` is a script to load."""
     if shell in ("powershell", "pwsh"):
         # The greeting comes with the first prompt, once the profiles have loaded: PowerShell
         # reports profiles that take more than half a second. The program is started with .NET,
@@ -137,6 +137,10 @@ def snippet(shell: str, launch: Launch) -> list[str]:
                 f"}} else{from_path[0]}",
                 *from_path[1:],
             ]
+        load = []
+        if completion:
+            script = _powershell_quote(completion)
+            load = [f"        if (Test-Path -LiteralPath {script}) {{ . {script} }}"]
         return [
             BEGIN,
             ABOUT,
@@ -144,6 +148,7 @@ def snippet(shell: str, launch: Launch) -> list[str]:
             "if (-not [Console]::IsOutputRedirected) {",
             "    $tirArguments = [Environment]::GetCommandLineArgs()",
             f"    if (($tirArguments -match '^[-/]noe') -or -not ($tirArguments -match {_POWERSHELL_BATCH})) {{",
+            *load,
             "        $global:tirPrompt = $function:prompt",
             "        function global:prompt {",
             "            $function:global:prompt = $global:tirPrompt",
@@ -178,13 +183,14 @@ def snippet(shell: str, launch: Launch) -> list[str]:
         return [ABOUT, UNDO, "function fish_greeting", "    if test -t 1", *run, "    end", "end"]
     on_path = "command -v tir >/dev/null 2>&1"
     if launch.on_path:
-        line = f"case $- in *i*) if [ -t 1 ] && {on_path}; then tir greet; fi ;; esac"
+        line = f"if [ -t 1 ] && {on_path}; then tir greet; fi"
     else:
         found = " && ".join(f"[ -e {shlex.quote(path)} ]" for path in launch.requires)
         greet = " ".join(shlex.quote(part) for part in launch.arguments) + " greet"
         choice = f"if {found}; then {greet}; elif {on_path}; then tir greet; fi"
-        line = f"case $- in *i*) if [ -t 1 ]; then {choice}; fi ;; esac"
-    return [BEGIN, ABOUT, UNDO, line, END]
+        line = f"if [ -t 1 ]; then {choice}; fi"
+    load = [f"        [ -r {shlex.quote(completion)} ] && . {shlex.quote(completion)}"] if completion else []
+    return [BEGIN, ABOUT, UNDO, "case $- in", "    *i*)", *load, f"        {line}", "        ;;", "esac", END]
 
 
 # Finding the startup files
@@ -379,9 +385,9 @@ def is_installed(target: Target) -> bool:
     return _block(text.content.splitlines()) is not None
 
 
-def install(target: Target, launch: Launch) -> str:
+def install(target: Target, launch: Launch, completion: str | None = None) -> str:
     """Adds or updates the lines of tir; returns "added", "updated" or "unchanged"."""
-    lines = snippet(target.shell, launch)
+    lines = snippet(target.shell, launch, completion)
     text = _read(target.path, target.shell)
     newline = text.newline
     if target.shell == "fish":

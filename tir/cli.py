@@ -151,6 +151,13 @@ def build_parser() -> argparse.ArgumentParser:
     cal.add_argument(
         "--style", choices=render.STYLES, default=argparse.SUPPRESS, help="the look of the calendar (default: modern)"
     )
+    cal.add_argument(
+        "-i",
+        "--interactive",
+        action="store_true",
+        default=argparse.SUPPRESS,
+        help="walk through the months with the arrow keys (tir browse)",
+    )
     _add_common_options(cal, main=False)
 
     year = commands.add_parser(
@@ -347,6 +354,43 @@ def build_parser() -> argparse.ArgumentParser:
         "time.ir can be reached (-o skips that).",
     )
     _add_common_options(doctor, main=False)
+
+    fal = commands.add_parser(
+        "fal",
+        aliases=["hafez"],
+        help="a fal of Hafez",
+        description="A fal of Hafez: one of his ghazals, chosen at random by ganjoor.net (needs the internet).",
+    )
+    _add_common_options(fal, main=False)
+
+    browse = commands.add_parser(
+        "browse",
+        help="walk through the calendar with the arrow keys",
+        description="A calendar to walk through with the arrow keys; each day shows its dates, holidays, "
+        "events, your events, the prayer times and the moon. Q quits.",
+    )
+    browse.add_argument("date", nargs="?", help="the day to start from: 1405/11/22, 2027-02-10, +30 (default: today)")
+    _add_common_options(browse, main=False)
+
+    themes = commands.add_parser(
+        "themes", help="show the color themes", description="Show the color themes; choose one with tir config theme."
+    )
+    _add_common_options(themes, main=False)
+
+    completion = commands.add_parser(
+        "completion",
+        help="the Tab completion of a shell",
+        description="Print the script that completes the commands of tir with the Tab key (tir setup installs it).",
+    )
+    completion.add_argument("shell", choices=("powershell", "pwsh", "bash", "zsh", "fish"), help="the shell")
+
+    update = commands.add_parser(
+        "update",
+        aliases=["upgrade"],
+        help="install the latest version",
+        description="Install the latest version of tir, the way tir was installed.",
+    )
+    update.add_argument("--check", action="store_true", help="only tell whether a new version is out")
     return parser
 
 
@@ -498,6 +542,9 @@ def run_cal(context: Context) -> str:
         month_text, year_text = None, month_text  # "tir cal 1406"
     month = parse_month(month_text) if month_text is not None else current.month
     year = _year(year_text, current.year)
+    if getattr(options, "interactive", False):
+        start = context.today if (year, month) == (current.year, current.month) else jalali.to_gregorian(year, month, 1)
+        return _browse(context, start)
     calendar = data.year(year).month(month)
     lines = render.month_view(calendar, paint, _style(options))
     if getattr(options, "events", False):
@@ -593,7 +640,7 @@ def run_greet(context: Context) -> str:
 
 
 def run_setup(context: Context) -> str:
-    from . import greet, shells
+    from . import completion, greet, shells
 
     options, paint = context.options, context.paint
     wanted = [name.lower() for name in options.shells]
@@ -604,7 +651,8 @@ def run_setup(context: Context) -> str:
     if options.show:
         blocks: list[str] = []
         for shell in wanted or shells.SHELLS:
-            blocks += [paint(f"# {shells.NAMES[shell]}", "title"), *shells.snippet(shell, launch), ""]
+            lines = shells.snippet(shell, launch, None if shell == "fish" else str(completion.file(shell)))
+            blocks += [paint(f"# {shells.NAMES[shell]}", "title"), *lines, ""]
         return "\n".join(blocks).rstrip()
     ok = paint(paint.glyph("ok"), "good")
     if options.status:
@@ -625,13 +673,15 @@ def run_setup(context: Context) -> str:
     if options.remove:
         for target in targets:
             removed = shells.uninstall(target)
+            completion.uninstall(target.shell)
             state = "removed" if removed else "was not set up"
             lines.append(f"  {ok if removed else ' '} {target.name:<19} {target.path}  " + paint(f"({state})", "note"))
         return "\n".join(["tir will not greet in these shells any more:", "", *lines])
     problems = []
     for target in targets:
         try:
-            state = shells.install(target, launch)
+            script = completion.install(target.shell, build_parser())
+            state = shells.install(target, launch, None if target.shell == "fish" else str(script))
         except OSError as error:
             lines.append(f"  {paint('x', 'holiday')} {target.name:<19} {target.path}  ({error})")
             continue
@@ -857,6 +907,92 @@ def run_doctor(context: Context) -> str:
     return "\n".join(doctor.report(context.today, context.paint, context.options.offline))
 
 
+def run_fal(context: Context) -> str:
+    from . import fal, quick
+
+    if context.options.offline:
+        raise UsageError("a fal comes from ganjoor.net; it needs the internet")
+    try:
+        ghazal = fal.fetch()
+    except fal.FalError as error:
+        raise UsageError(str(error)) from None
+    return "\n".join(fal.view(ghazal, context.paint, quick.terminal_width()))
+
+
+def _browse(context: Context, start: datetime.date) -> str:
+    from . import browse, events
+
+    city = _home_city(context.data)
+    context.data.prefetch(snapshot=False, year=True, prayer_times=city.key == prayer.DEFAULT_CITY)
+    reminders = events.load()[0] if events.events_file().exists() else []
+    browse.run(context.data, city, context.paint, reminders, start)
+    return ""
+
+
+def run_browse(context: Context) -> str:
+    date = context.options.date
+    return _browse(context, _date(date, context.today) if date else context.today)
+
+
+def run_themes(context: Context) -> str:
+    from .style import THEMES, Painter
+
+    paint = context.paint
+    chosen = config.get("theme")
+    dot = f" {paint.glyph('dot')} "
+    lines = [paint("Themes", "title") + paint(f"{dot}tir config theme NAME", "note"), ""]
+    for name, palette in THEMES.items():
+        sample = Painter(palette if paint.colored else None, paint.glyphs, paint.persian)
+        bar = sample(paint.glyph("bar"), "winter") + " "
+        first = (
+            sample("Shanbeh", "weekday")
+            + " "
+            + sample("12 Dey 1405", "title")
+            + sample(dot + "Saturday 2 January 2027" + dot + "23 Rajab 1448", "note")
+        )
+        second = (
+            sample("Azan-e Zohr 11:39", "title")
+            + sample(" in 2h 45m" + dot, "note")
+            + sample("Mab'ath", "holiday")
+            + sample(" in 4 days" + dot, "note")
+            + sample("Nowruz 1406", "good")
+            + sample(" in 78 days", "note")
+        )
+        week = " ".join(
+            sample(f"{day:>2}", "today_cell" if day == 12 else "holiday" if day in (16, 18) else "normal")
+            for day in range(12, 19)
+        )
+        marker = paint(paint.glyph("ok"), "good") if name == chosen else " "
+        lines += [f"{marker} {name:<9}{bar}{first}", f"{'':11}{bar}{second}", f"{'':11}  {week}", ""]
+    return "\n".join(lines).rstrip()
+
+
+def run_completion(context: Context) -> str:
+    from . import completion
+
+    return completion.script(context.options.shell, build_parser()).rstrip("\n")
+
+
+def run_update(context: Context) -> str:
+    from . import update
+
+    try:
+        newest = update.latest()
+    except update.UpdateError as error:
+        raise UsageError(str(error)) from None
+    update.remember(newest, context.today)
+    if not update.is_newer(newest):
+        return f"tir {__version__} is the latest version."
+    message = f"tir {newest} is out (this is tir {__version__})."
+    if context.options.check:
+        return message + " Install it with: tir update"
+    print(message, flush=True)
+    try:
+        return update.install(newest)
+    except update.UpdateError as error:
+        raise UsageError(str(error)) from None
+
+
 COMMANDS: dict[str | None, Callable[[Context], str]] = {
     None: run_today,
     "cal": run_cal,
@@ -885,6 +1021,13 @@ COMMANDS: dict[str | None, Callable[[Context], str]] = {
     "config": run_config,
     "settings": run_config,
     "doctor": run_doctor,
+    "fal": run_fal,
+    "hafez": run_fal,
+    "browse": run_browse,
+    "themes": run_themes,
+    "completion": run_completion,
+    "update": run_update,
+    "upgrade": run_update,
 }
 
 
@@ -922,7 +1065,9 @@ def main(
     prepare_output()
     now = now or datetime.datetime.now()
     plain = options.json or options.format or (options.command in ("events", "event", "reminders") and options.ics)
-    paint = painter(options.color and not plain, not options.ascii)
+    paint = painter(
+        options.color and not plain, not options.ascii, theme=config.get("theme"), persian=config.get("persian")
+    )
     data = Data(now.date(), offline=options.offline, refresh=options.update_cache)
     context = Context(options, data, paint, now)
     try:

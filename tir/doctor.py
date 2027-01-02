@@ -30,6 +30,18 @@ def _reach_timeir() -> str:
     return f"reachable ({time.perf_counter() - started:.1f} s)"
 
 
+def _latest() -> str:
+    from . import update
+
+    try:
+        newest = update.latest()
+    except update.UpdateError as error:
+        return f"the latest version is not known ({error})"
+    if update.is_newer(newest):
+        return f"tir {newest} is out: tir update"
+    return "the latest"
+
+
 def report(today: datetime.date, paint: Painter, offline: bool = False) -> list[str]:
     """The lines of the report; ``offline`` skips the test of time.ir."""
     dot = f"  {paint.glyph('dot')}  "
@@ -79,5 +91,6 @@ def report(today: datetime.date, paint: Painter, offline: bool = False) -> list[
 
     if not offline:
         rows.append(("time.ir", _reach_timeir()))
+        rows.append(("Version", _latest()))
     width = max(len(label) for label, _ in rows) + 2
     return [paint(label.ljust(width), "label") + value for label, value in rows]

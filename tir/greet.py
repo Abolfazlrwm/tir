@@ -10,6 +10,7 @@ downloads it in the background for the next terminals.
 
 from __future__ import annotations
 
+import contextlib
 import datetime
 import os
 from collections.abc import Sequence
@@ -61,8 +62,11 @@ def facts(
     year: YearCalendar | None,
     times: prayer.PrayerTimes,
     reminders: Sequence[tuple[datetime.date, events.Reminder]],
+    newer: str = "",
 ) -> dict[str, Any]:
     """What the greeting of the day says; ``year`` is this year's calendar of time.ir, when saved.
+
+    ``newer`` is a new version of tir that is out, to tell about.
 
     The parts of a line are lists of [text, style]; "azan" and "tahvil" are counted down when
     the greeting is printed (see ``tir.quick``).
@@ -120,6 +124,8 @@ def facts(
             notes.append([[reminder.label(date), "title"], [" " + relative_days(days), "note"]])
     if len(notes) > MAX_REMINDERS:
         notes = [*notes[:MAX_REMINDERS], [[f"+{len(notes) - MAX_REMINDERS} more", "note"]]]
+    if newer:
+        notes.append([[f"tir {newer} is out: ", "note"], ["tir update", "accent"]])
 
     short: list[Part | str] = [jalali_date, "azan"]
     if holiday_today:
@@ -175,8 +181,24 @@ def refresh_in_background(today: datetime.date) -> bool:
 
 
 def refresh(today: datetime.date) -> None:
-    """Downloads today's data, this year's calendar and Tehran's prayer times into the cache."""
+    """Downloads today's data, this year's calendar and Tehran's prayer times into the cache,
+    and looks for a new version of tir (tir config update_check)."""
     data.Data(today, refresh=True).prefetch(snapshot=True, year=True, prayer_times=True)
+    if config.is_on("update_check"):
+        from . import update
+
+        with contextlib.suppress(update.UpdateError):
+            update.remember(update.latest(), today)
+
+
+def _newer() -> str:
+    """A new version of tir found by the last check, or ""."""
+    if not config.is_on("update_check"):
+        return ""
+    from . import update
+
+    found = update.remembered()
+    return found if update.is_newer(found) else ""
 
 
 def run(
@@ -209,8 +231,8 @@ def run(
     if events.events_file().exists():
         reminders = events.upcoming(events.load()[0], today, int(config.get("reminders")))
     short_setting = config.get("greeting") == "short"
-    day = facts(now, city, saved[1] if saved else None, times, reminders)
-    day.update(short=short_setting, once=once_setting)
+    day = facts(now, city, saved[1] if saved else None, times, reminders, _newer())
+    day.update(short=short_setting, once=once_setting, theme=config.get("theme"), persian=config.get("persian"))
     if save:
         quick.save({**day, "signature": quick.signature(today)})
     lines = quick.render(day, now, paint, short_setting if short is None else short, width or quick.terminal_width())

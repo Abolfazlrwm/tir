@@ -131,7 +131,7 @@ def frame(
                 + f" {paint.glyph('dot')} "
                 + paint(render.relative_days((holiday.date - today).days), "accent"),
             ),
-            ("", _clip(holiday.label(), PANEL_VALUE, paint)),
+            ("", _clip(paint.fa(holiday.label()), PANEL_VALUE, paint)),
         ]
     coming = astro.coming_nowruz(today)
     if coming is not None:
@@ -146,10 +146,12 @@ def frame(
         else:
             rows.append((f"Nowruz {new_year}", render.relative_days(days)))
     rows.append((str(solar.year), _progress(today, paint, PANEL_VALUE - 5)))
+    phase, lit, _ = astro.moon(now)
+    rows.append(("Moon", f"{phase}, {round(lit * 100)}% lit"))
     for date, title in list(reminders)[:2]:
         days = (date - today).days
         label = "Today" if days == 0 else render.relative_days(days).capitalize()
-        rows.append((label, _clip(title, PANEL_VALUE, paint)))
+        rows.append((label, _clip(paint.fa(title), PANEL_VALUE, paint)))
 
     month = render.compact_month(snapshot.calendar, paint, f"{SOLAR_MONTHS[solar.month - 1]} {solar.year}", weeks=6)
     body = []

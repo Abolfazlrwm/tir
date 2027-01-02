@@ -9,7 +9,7 @@ import unittest
 from unittest import mock
 
 import helpers
-from tir import cli, config, notify, shells, style, timeir
+from tir import __version__, cli, completion, config, fal, notify, shells, style, timeir, update
 
 NOW = datetime.datetime(2026, 12, 31, 16, 8, 32)
 
@@ -23,6 +23,7 @@ class CliTest(unittest.TestCase):
         folders = {
             "TIR_CACHE_DIR": os.path.join(self.directory.name, "cache"),
             "TIR_CONFIG_DIR": os.path.join(self.directory.name, "config"),
+            "XDG_CONFIG_HOME": os.path.join(self.directory.name, "xdg"),  # the completion of fish
         }
         patches = [
             mock.patch.dict(os.environ, folders),
@@ -37,7 +38,7 @@ class CliTest(unittest.TestCase):
         for patch in patches:
             patch.start()
             self.addCleanup(patch.stop)
-        for name in ("NO_COLOR", "FORCE_COLOR", "TIR_CITY"):
+        for name in ("NO_COLOR", "FORCE_COLOR", "TIR_CITY", "COLUMNS", "TIR_PERSIAN"):
             os.environ.pop(name, None)
         config.forget()
         self.addCleanup(config.forget)
@@ -209,6 +210,9 @@ class CliTest(unittest.TestCase):
             self.assertIn("| 5-Shanbeh 10 Dey 1405", output)  # a preview
             self.assertIn(shells.BEGIN, (folder / ".bashrc").read_text(encoding="utf-8"))
             self.assertTrue((folder / "conf.d" / "tir.fish").exists())
+            for shell in ("bash", "fish"):  # Tab completion
+                self.assertIn("nowruz", completion.file(shell).read_text(encoding="utf-8"))
+            self.assertIn(str(completion.file("bash")), (folder / ".bashrc").read_text(encoding="utf-8"))
             _, output, _ = self.run_tir("setup", "-C")
             self.assertIn("(unchanged)", output)
             _, output, _ = self.run_tir("setup", "--status", "-C")
@@ -216,8 +220,10 @@ class CliTest(unittest.TestCase):
             _, output, _ = self.run_tir("setup", "--remove", "-C")
             self.assertIn("(removed)", output)
             self.assertFalse((folder / ".bashrc").exists())
+            self.assertFalse(completion.file("bash").exists() or completion.file("fish").exists())
         _, output, _ = self.run_tir("setup", "--print", "zsh", "-C")
         self.assertIn("# zsh", output)
+        self.assertIn(str(completion.file("zsh")), output)
         self.assertIn(shells.END, output)
         status, _, errors = self.run_tir("setup", "tcsh")
         self.assertEqual((status, "unknown shell" in errors), (2, True))
@@ -314,6 +320,94 @@ class CliTest(unittest.TestCase):
         self.assertIn("Tehran (default)", output)
         self.assertIn("Windows PowerShell", output)
         self.assertIn("not installed", output)
+
+    def test_fal(self):
+        ghazal = fal.Ghazal(
+            "Ghazal 1", [("first", "second"), ("third", "fourth")], "https://ganjoor.net/hafez/ghazal/sh1"
+        )
+        with mock.patch.object(fal, "fetch", return_value=ghazal):
+            status, output, _ = self.run_tir("fal", "-C")
+        self.assertEqual(status, 0)
+        self.assertIn("Ghazal 1", output)
+        self.assertEqual(
+            [word for word in ("first", "second", "third", "fourth") if word in output],
+            ["first", "second", "third", "fourth"],
+        )
+        self.assertIn("https://ganjoor.net/hafez/ghazal/sh1", output)
+        self.assertTrue(any("first" in line and "second" in line for line in output.splitlines()))
+        with mock.patch.object(fal, "fetch", return_value=ghazal), mock.patch.dict(os.environ, {"COLUMNS": "20"}):
+            _, output, _ = self.run_tir("fal", "-C")  # narrow: a hemistich a line
+        self.assertFalse(any("first" in line and "second" in line for line in output.splitlines()))
+        status, _, errors = self.run_tir("hafez", "-o")
+        self.assertEqual((status, "needs the internet" in errors), (2, True))
+        with mock.patch.object(fal, "fetch", side_effect=fal.FalError("ganjoor.net is not reachable")):
+            status, _, errors = self.run_tir("fal")
+        self.assertEqual((status, "ganjoor.net is not reachable" in errors), (2, True))
+
+    def test_browse_without_a_terminal(self):
+        status, output, _ = self.run_tir("browse", "1405/11/22", "-C")
+        self.assertEqual(status, 0)
+        self.assertIn(">22<", output)
+        self.assertIn("Bahman 1405", output)
+        self.assertIn("11 February 2027", output)
+        _, output, _ = self.run_tir("cal", "-i", "-C")
+        self.assertIn(">10<", output)
+        self.assertIn("Dey 1405", output)
+        status, _, errors = self.run_tir("browse", "someday")
+        self.assertEqual((status, "is not a date" in errors), (2, True))
+
+    def test_themes(self):
+        status, output, _ = self.run_tir("themes", "-C", "--ascii")
+        self.assertEqual(status, 0)
+        for name in style.THEMES:
+            self.assertIn(f" {name} ", output)
+        self.assertIn("+ default", output)
+        self.run_tir("config", "theme", "nord")
+        _, output, _ = self.run_tir("themes", "-C", "--ascii")
+        self.assertIn("+ nord", output)
+        self.assertNotIn("+ default", output)
+        status, _, errors = self.run_tir("config", "theme", "neon")
+        self.assertEqual((status, "one of" in errors), (2, True))
+
+    def test_completion(self):
+        status, output, _ = self.run_tir("completion", "bash")
+        self.assertEqual(status, 0)
+        self.assertIn("complete -F", output)
+        self.assertIn("browse", output)
+        _, output, _ = self.run_tir("completion", "powershell")
+        self.assertIn("Register-ArgumentCompleter", output)
+        _, output, _ = self.run_tir("completion", "fish")
+        self.assertIn("complete -c tir", output)
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            self.run_tir("completion", "tcsh")
+
+    def test_update(self):
+        with mock.patch.object(update, "latest", return_value=__version__):
+            status, output, _ = self.run_tir("update")
+        self.assertEqual((status, output.strip()), (0, f"tir {__version__} is the latest version."))
+        with (
+            mock.patch.object(update, "latest", return_value="99.01.01"),
+            mock.patch.object(update, "install") as install,
+        ):
+            _, output, _ = self.run_tir("update", "--check")
+            install.assert_not_called()
+        self.assertIn("tir 99.01.01 is out", output)
+        self.assertIn("Install it with: tir update", output)
+        _, output, _ = self.run_tir("greet", "-C")  # remembered by update --check
+        self.assertIn("tir 99.01.01 is out: tir update", output)
+        self.run_tir("config", "update_check", "off")
+        _, output, _ = self.run_tir("greet", "-C")
+        self.assertNotIn("is out", output)
+        with (
+            mock.patch.object(update, "latest", return_value="99.01.01"),
+            mock.patch.object(update, "install", return_value="tir 99.01.01 is installed.") as install,
+        ):
+            status, output, _ = self.run_tir("upgrade")
+        install.assert_called_once_with("99.01.01")
+        self.assertEqual(output.splitlines()[-1], "tir 99.01.01 is installed.")
+        with mock.patch.object(update, "latest", side_effect=update.UpdateError("GitHub is not reachable")):
+            status, _, errors = self.run_tir("update")
+        self.assertEqual((status, "GitHub is not reachable" in errors), (2, True))
 
     def test_stale_calendar_when_time_ir_is_down(self):
         self.run_tir("year", "-C")  # saves the calendar of 1405

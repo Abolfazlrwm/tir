@@ -26,13 +26,13 @@ class SnippetTest(unittest.TestCase):
     def test_posix(self):
         lines = shells.snippet("bash", ON_PATH)
         self.assertEqual((lines[0], lines[-1]), (shells.BEGIN, shells.END))
-        self.assertIn(
-            "case $- in *i*) if [ -t 1 ] && command -v tir >/dev/null 2>&1; then tir greet; fi ;; esac", lines
-        )
+        self.assertEqual(lines[3:5], ["case $- in", "    *i*)"])
+        self.assertIn("        if [ -t 1 ] && command -v tir >/dev/null 2>&1; then tir greet; fi", lines)
         launch = shells.Launch(("/opt/my tir/python", "-c", "code"), ("/opt/my tir/python", "/opt/tir/__main__.py"))
-        line = shells.snippet("zsh", launch)[3]
-        self.assertIn("if [ -e '/opt/my tir/python' ] && [ -e /opt/tir/__main__.py ]; then", line)
-        self.assertIn("'/opt/my tir/python' -c code greet; elif command -v tir", line)
+        text = "\n".join(shells.snippet("zsh", launch, "/home/me/.config/tir/completion.zsh"))
+        self.assertIn("[ -r /home/me/.config/tir/completion.zsh ] && . /home/me/.config/tir/completion.zsh", text)
+        self.assertIn("if [ -e '/opt/my tir/python' ] && [ -e /opt/tir/__main__.py ]; then", text)
+        self.assertIn("'/opt/my tir/python' -c code greet; elif command -v tir", text)
 
     def test_powershell(self):
         text = "\n".join(shells.snippet("powershell", ON_PATH))
