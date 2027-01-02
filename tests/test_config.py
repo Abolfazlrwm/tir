@@ -26,7 +26,7 @@ class ConfigTest(unittest.TestCase):
     def test_save_and_read(self):
         path = config.save("greeting_once", "yes")
         self.assertTrue(config.is_on("greeting_once"))
-        config.save("city", "shir")
+        config.save("city", "shira")
         self.assertEqual(config.get("city"), "shiraz")
         config.save("style", "Classic")
         self.assertEqual(config.get("style"), "classic")

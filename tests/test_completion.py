@@ -98,7 +98,7 @@ class CompletionTest(unittest.TestCase):
             probe = (
                 f". '{script}'; "
                 "(TabExpansion2 -inputScript 'tir ca' -cursorColumn 6).CompletionMatches.CompletionText -join ','; "
-                "(TabExpansion2 -inputScript 'tir azan gon' -cursorColumn 12).CompletionMatches.CompletionText -join ','; "
+                "(TabExpansion2 -inputScript 'tir azan gona' -cursorColumn 13).CompletionMatches.CompletionText -join ','; "
                 "(TabExpansion2 -inputScript 'tir config style ' -cursorColumn 17).CompletionMatches.CompletionText -join ','"
             )
             result = subprocess.run(

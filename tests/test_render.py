@@ -152,8 +152,9 @@ class ListsTest(unittest.TestCase):
 
     def test_cities(self):
         lines = render.cities_view(PLAIN)
-        self.assertEqual(len(lines), 1 + 11)
+        self.assertEqual(len(lines), 1 + -(-len(render.prayer.CITIES) // 3) + 2)
         self.assertIn("Bandar Abbas (bandar-abbas)", "\n".join(lines))
+        self.assertIn("NAME@LATITUDE,LONGITUDE", lines[-1])
 
 
 if __name__ == "__main__":

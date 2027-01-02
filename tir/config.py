@@ -41,7 +41,28 @@ SETTINGS: tuple[Setting, ...] = (
         ("auto", "visual", "logical"),
     ),
     Setting("update_check", "on", "look for a new version of tir once a week", ("on", "off")),
+    Setting(
+        "language",
+        "en",
+        "language of the greeting, the notifications and tir agenda: en, or fa (Persian)",
+        ("en", "fa"),
+    ),
+    Setting(
+        "greeting_poem",
+        "off",
+        "a couplet of Hafez in the greeting, a new one every day (downloaded in the background)",
+        ("on", "off"),
+    ),
+    Setting("notify_azan", "on", "tir notify: a notification at each azan", ("on", "off")),
+    Setting("notify_before", "0", "tir notify: how many minutes before each azan to notify (0-60)"),
+    Setting(
+        "notify_events",
+        "on",
+        "tir notify: your events of the day in the morning, and tomorrow's holiday in the evening",
+        ("on", "off"),
+    ),
 )
+_NUMBERS = {"reminders": (0, 60, "days"), "notify_before": (0, 60, "minutes")}
 _BY_KEY = {setting.key: setting for setting in SETTINGS}
 _loaded: dict[str, str] | None = None
 
@@ -122,14 +143,15 @@ def normalize(key: str, value: str) -> str:
         if lowered not in item.choices:
             raise ValueError(f"{key} must be one of: {', '.join(item.choices)}")
         return lowered
-    if item.key == "reminders":
+    if item.key in _NUMBERS:
+        low, high, unit = _NUMBERS[item.key]
         try:
-            days = int(lowered.translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹", "0123456789")))
+            number = int(lowered.translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹", "0123456789")))
         except ValueError:
-            raise ValueError("reminders must be a number of days") from None
-        if not 0 <= days <= 60:
-            raise ValueError("reminders must be between 0 and 60 days")
-        return str(days)
+            raise ValueError(f"{item.key} must be a number of {unit}") from None
+        if not low <= number <= high:
+            raise ValueError(f"{item.key} must be between {low} and {high} {unit}")
+        return str(number)
     if item.key == "city":
         from . import prayer
 

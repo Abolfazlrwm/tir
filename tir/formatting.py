@@ -84,15 +84,9 @@ def parse_date(text: str, today: datetime.date) -> datetime.date:
     return datetime.date(year, month, day)
 
 
-def fields(
-    snapshot: Snapshot,
-    now: datetime.datetime,
-    city: prayer.City | None = None,
-    times: prayer.PrayerTimes | None = None,
-) -> dict[str, Any]:
-    """The values that --format can use; the next call to prayer is in ``city`` (today's ``times``)."""
-    solar, gregorian, hijri = snapshot.solar, snapshot.gregorian, snapshot.hijri
-    today = datetime.date(gregorian.year, gregorian.month, gregorian.day)
+def date_fields(today: datetime.date, hijri: tuple[int, int, int] | None = None) -> dict[str, Any]:
+    """The fields of --format that depend on the day only; ``hijri`` is (year, month, day) when known."""
+    solar = jalali.date_info(today)
     day_of_year = jalali.day_of_year(solar.month, solar.day)
     days_in_year = jalali.year_length(solar.year)
     values: dict[str, Any] = {
@@ -106,11 +100,11 @@ def fields(
         "weekday_en": WEEKDAYS_EN[solar.weekday],
         "weekday_fa": WEEKDAYS_FA[solar.weekday],
         "gdate": today.isoformat(),
-        "gy": gregorian.year,
-        "gm": gregorian.month,
-        "gd": gregorian.day,
-        "gmonth": GREGORIAN_MONTHS[gregorian.month - 1],
-        "gmonth_fa": GREGORIAN_MONTHS_FA[gregorian.month - 1],
+        "gy": today.year,
+        "gm": today.month,
+        "gd": today.day,
+        "gmonth": GREGORIAN_MONTHS[today.month - 1],
+        "gmonth_fa": GREGORIAN_MONTHS_FA[today.month - 1],
         "hdate": "",
         "hy": "",
         "hm": "",
@@ -118,21 +112,50 @@ def fields(
         "hmonth": "",
         "hmonth_fa": "",
         "season": SOLAR_SEASONS[solar_season(solar.month)],
-        "season_en": GREGORIAN_SEASONS[gregorian_season(gregorian.month)],
+        "season_en": GREGORIAN_SEASONS[gregorian_season(today.month)],
         "season_fa": SOLAR_SEASONS_FA[solar_season(solar.month)],
         "doy": day_of_year,
         "days_in_year": days_in_year,
         "progress": round(100 * day_of_year / days_in_year),
         "nowruz": (jalali.nowruz(solar.year + 1) - today).days if solar.year < jalali.MAX_YEAR else "",
-        "time": now.strftime("%H:%M"),
-        "hour": now.hour,
-        "minute": now.minute,
-        "azan": "",
-        "azan_fa": "",
-        "azan_time": "",
-        "azan_in": "",
-        "city": "",
     }
+    if hijri is not None:
+        year, month, day = hijri
+        values.update(
+            {
+                "hdate": f"{year}/{month:02d}/{day:02d}",
+                "hy": year,
+                "hm": month,
+                "hd": day,
+                "hmonth": HIJRI_MONTHS[month - 1],
+                "hmonth_fa": HIJRI_MONTHS_FA[month - 1],
+            }
+        )
+    return values
+
+
+def fields(
+    snapshot: Snapshot,
+    now: datetime.datetime,
+    city: prayer.City | None = None,
+    times: prayer.PrayerTimes | None = None,
+) -> dict[str, Any]:
+    """The values that --format can use; the next call to prayer is in ``city`` (today's ``times``)."""
+    gregorian, hijri = snapshot.gregorian, snapshot.hijri
+    today = datetime.date(gregorian.year, gregorian.month, gregorian.day)
+    values = date_fields(today, (hijri.year, hijri.month, hijri.day) if hijri is not None else None)
+    values.update(
+        {
+            "time": now.strftime("%H:%M"),
+            "hour": now.hour,
+            "minute": now.minute,
+            "azan": "",
+            "azan_fa": "",
+            "azan_time": "",
+            "azan_in": "",
+            "city": "",
+        }
+    )
     if city is not None:
         key, moment = prayer.next_azan(city, now, times)
         values.update(
@@ -142,17 +165,6 @@ def fields(
                 "azan_time": f"{moment:%H:%M}",
                 "azan_in": render.duration(moment - now),
                 "city": city.name,
-            }
-        )
-    if hijri is not None:
-        values.update(
-            {
-                "hdate": f"{hijri.year}/{hijri.month:02d}/{hijri.day:02d}",
-                "hy": hijri.year,
-                "hm": hijri.month,
-                "hd": hijri.day,
-                "hmonth": HIJRI_MONTHS[hijri.month - 1],
-                "hmonth_fa": HIJRI_MONTHS_FA[hijri.month - 1],
             }
         )
     return values

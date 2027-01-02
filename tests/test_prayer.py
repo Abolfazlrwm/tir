@@ -116,10 +116,29 @@ class CityTest(unittest.TestCase):
             prayer.find_city("  ")
 
     def test_all_cities(self):
-        self.assertEqual(len(prayer.CITIES), 32)  # the 31 province capitals and Gonabad
-        self.assertEqual(len({city.key for city in prayer.CITIES}), 32)
+        self.assertGreaterEqual(len(prayer.CITIES), 160)  # the 31 province capitals, Gonabad and more
+        self.assertEqual(len({city.key for city in prayer.CITIES}), len(prayer.CITIES))
+        self.assertEqual(len({city.name_fa for city in prayer.CITIES}), len(prayer.CITIES))
         for city in prayer.CITIES:
             self.assertTrue(25 < city.latitude < 40 and 44 < city.longitude < 64, city)
+            self.assertIs(prayer.find_city(city.key), city)
+            self.assertIs(prayer.find_city(city.name_fa), city)
+            for alias in city.aliases:
+                self.assertIs(prayer.find_city(alias), city)
+        with self.assertRaisesRegex(LookupError, "could be"):
+            prayer.find_city("torbat")  # Torbat-e Heydarieh or Torbat-e Jam
+
+    def test_places(self):
+        bajestan = prayer.find_city("Bajestan@34.52,58.18")
+        self.assertEqual((bajestan.key, bajestan.name), ("Bajestan@34.5200,58.1800", "Bajestan"))
+        self.assertEqual(prayer.find_city(bajestan.key), bajestan)  # tir config keeps the key
+        self.assertEqual(prayer.find_city(" ۳۴٫۵۲ , ۵۸٫۱۸ ").key, "34.5200,58.1800")
+        times = prayer.compute(bajestan, datetime.date(2027, 1, 2))
+        gonabad = prayer.compute(prayer.find_city("gonabad"), datetime.date(2027, 1, 2))
+        self.assertEqual(times.times["dhuhr"], "11:41")  # 0.5 degrees west of Gonabad: 2 minutes later
+        self.assertEqual(gonabad.times["dhuhr"], "11:39")
+        with self.assertRaises(LookupError):
+            prayer.find_city("80,10")  # too near the pole
 
 
 class NextPrayerTest(unittest.TestCase):

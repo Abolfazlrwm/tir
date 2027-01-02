@@ -5,16 +5,18 @@ from __future__ import annotations
 import datetime
 from collections.abc import Sequence
 
-from . import jalali, prayer, quick
+from . import i18n, jalali, prayer, quick
 from .holidays import Holiday
 from .model import (
     GREGORIAN_MONTHS,
     GREGORIAN_SEASONS,
     HIJRI_MONTHS,
     SOLAR_MONTHS,
+    SOLAR_MONTHS_FA,
     SOLAR_SEASONS,
     WEEKDAYS,
     WEEKDAYS_EN,
+    WEEKDAYS_FA,
     WEEKDAYS_SHORT,
     CalendarDay,
     DateInfo,
@@ -540,7 +542,75 @@ def convert_view(
 duration = quick.duration  # e.g. "4h 40m", or "4h 40m 12s" with the seconds
 
 
-def prayer_view(times: prayer.PrayerTimes, now: datetime.datetime, paint: Painter, persian: bool = False) -> list[str]:
+def cell_width(text: str, paint: Painter) -> int:
+    """The terminal cells of a text as this painter writes it."""
+    return len(paint.fa(text)) if paint.persian == "visual" else text_width(text)
+
+
+def table_row(
+    cells: Sequence[tuple[str, str]],
+    columns: Sequence[int],
+    paint: Painter,
+    right_to_left: bool = False,
+    width: int = 80,
+    indent: int = 2,
+) -> str:
+    """A row of (text, style) cells in columns of these widths; the last cell is as wide as it is.
+
+    A right-to-left row (Persian) on a terminal that cannot write right to left is laid out here:
+    its cells go from right to left, and it stands against the right edge.
+    """
+    pieces = []
+    for index, (text, style) in enumerate(cells):
+        size = cell_width(text, paint)
+        room = columns[index] if index < len(columns) and index < len(cells) - 1 else size
+        pieces.append((paint.fa(text), style, " " * max(0, room - size)))
+    if not (right_to_left and paint.persian == "visual"):
+        return " " * indent + "  ".join(paint(shown, style) + padding for shown, style, padding in pieces).rstrip()
+    line = "  ".join(padding + paint(shown, style) for shown, style, padding in reversed(pieces))
+    used = sum(len(padding) + len(shown) for shown, _, padding in pieces) + 2 * (len(pieces) - 1)
+    return " " * max(0, width - indent - used) + line
+
+
+def _persian_place(name: str) -> str:
+    try:
+        return prayer.find_city(name).name_fa
+    except LookupError:
+        return name
+
+
+def _persian_prayer_view(times: prayer.PrayerTimes, now: datetime.datetime, paint: Painter, width: int) -> list[str]:
+    info = jalali.date_info(times.date)
+    date = i18n.digits(f"{WEEKDAYS_FA[info.weekday]} {info.day} {SOLAR_MONTHS_FA[info.month - 1]} {info.year}")
+    dot = paint.glyph("dot")
+    heading = [("اوقات شرعی", "title"), (dot, "note"), (times.place_fa or _persian_place(times.place), "accent")]
+    heading += [(dot, "note"), (date, "")]
+    upcoming = prayer.next_prayer(times, now) if times.date == now.date() else None
+    rows = []
+    for key, _, persian_name in prayer.PRAYERS:
+        cells = [(persian_name, "label"), (i18n.digits(times.times[key]), "time")]
+        if upcoming is not None and upcoming[0] == key:
+            cells.append(("بعدی، " + i18n.later(i18n.duration(upcoming[1] - now)), "accent"))
+        rows.append(cells)
+    columns = [max(cell_width(row[0][0], paint) for row in rows), 5]
+    if times.source == "time.ir":
+        note = "اوقات رسمی time.ir"
+    else:
+        note = "محاسبهٔ محلی به روش مؤسسهٔ ژئوفیزیک دانشگاه تهران (حدود یک دقیقه خطا)"
+    return [
+        table_row(heading, [], paint, True, width, indent=0),
+        "",
+        *(table_row(row, columns, paint, True, width) for row in rows),
+        "",
+        table_row([(note, "note")], [], paint, True, width, indent=0),
+    ]
+
+
+def prayer_view(
+    times: prayer.PrayerTimes, now: datetime.datetime, paint: Painter, persian: bool = False, width: int = 80
+) -> list[str]:
+    if persian:
+        return _persian_prayer_view(times, now, paint, width)
     info = jalali.date_info(times.date)
     header = "{}  {}  {}  {}  {}".format(
         paint("Oghat-e Shar'i", "title"),
@@ -551,7 +621,7 @@ def prayer_view(times: prayer.PrayerTimes, now: datetime.datetime, paint: Painte
     )
     lines = [header, ""]
     upcoming = prayer.next_prayer(times, now) if times.date == now.date() else None
-    labels = {key: paint.fa(persian_name) if persian else name for key, name, persian_name in prayer.PRAYERS}
+    labels = {key: name for key, name, _ in prayer.PRAYERS}
     width = max(text_width(label) for label in labels.values())
     for key, _, _ in prayer.PRAYERS:
         label = labels[key] + " " * (width - text_width(labels[key]))
@@ -570,11 +640,13 @@ def prayer_view(times: prayer.PrayerTimes, now: datetime.datetime, paint: Painte
 
 
 def cities_view(paint: Painter) -> list[str]:
-    lines = [paint("Cities (tir azan <city>):", "title")]
-    names = [f"{city.name} ({city.key})" if city.key != city.name.lower() else city.name for city in prayer.CITIES]
+    cities = sorted(prayer.CITIES, key=lambda city: city.name)
+    lines = [paint(f"{len(cities)} cities (tir azan CITY, tir config city CITY):", "title")]
+    names = [f"{city.name} ({city.key})" if city.key != city.name.lower() else city.name for city in cities]
     width = max(len(name) for name in names) + 2
     for start in range(0, len(names), 3):
         lines.append("  " + "".join(name.ljust(width) for name in names[start : start + 3]).rstrip())
+    lines += ["", paint("Another place: NAME@LATITUDE,LONGITUDE, e.g. tir config city Bajestan@34.52,58.18", "note")]
     return lines
 
 

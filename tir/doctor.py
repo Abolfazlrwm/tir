@@ -73,9 +73,24 @@ def report(today: datetime.date, paint: Painter, offline: bool = False) -> list[
         city = paint(f"{error.args[0]} ({origin})", "holiday")
     rows.append(("City", city))
 
+    language = "Persian" if config.get("language") == "fa" else "English"
+    from .persian import terminal_mode
+
+    mode = "tir writes it right to left" if terminal_mode(config.get("persian")) == "visual" else "as it is"
+    rows.append(("Language", f"{language}{dot}Persian text: {mode} (tir config persian)"))
+
     colors = "yes" if use_colors(True) else "no"
     unicode = "yes" if supports_unicode() else "no"
     rows.append(("Terminal", f"colors {colors}{dot}Unicode {unicode}{dot}{_terminal_size()}"))
+
+    from . import notifier
+
+    pid = notifier.running()
+    if notifier.installed():
+        state = paint("on", "good") + (f"{dot}running (process {pid})" if pid else f"{dot}not running now")
+    else:
+        state = paint("off", "note") + f"{dot}tir notify install"
+    rows.append(("Notifications", state))
 
     for shell in shells.SHELLS:
         path = shells.startup_file(shell)

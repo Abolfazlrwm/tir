@@ -59,5 +59,54 @@ class UpdateTest(unittest.TestCase):
             self.assertEqual(update.command("27.01.03")[:3], ["pipx", "install", "--force"])
 
 
+class MethodTest(unittest.TestCase):
+    def test_package_managers(self):
+        main = mock.Mock(
+            __file__=os.path.join("opt", "homebrew", "Cellar", "tir", "27.01.03", "libexec", "tir.pyz", "__main__.py")
+        )
+        with mock.patch.dict(sys.modules, {"__main__": main}):
+            self.assertEqual(update.method(), "homebrew")
+            self.assertEqual(update.command("27.01.03"), ["brew", "upgrade", "abolfazlrwm/tir/tir"])
+        winget = os.path.join(
+            "C:" + os.sep,
+            "Users",
+            "me",
+            "AppData",
+            "Local",
+            "Microsoft",
+            "WinGet",
+            "Packages",
+            "Abolfazlrwm.tir_Microsoft.Winget.Source_8wekyb3d8bbwe",
+            "tir.exe",
+        )
+        with mock.patch.object(sys, "frozen", True, create=True), mock.patch.object(sys, "executable", winget):
+            self.assertEqual(update.method(), "winget")
+            with self.assertRaisesRegex(update.UpdateError, "winget upgrade --id Abolfazlrwm.tir"):
+                update.install("27.01.03")
+        with mock.patch.object(update, "__file__", "/usr/lib/python3.13/site-packages/tir/update.py"):
+            self.assertEqual(update.method(), "system")
+            with self.assertRaisesRegex(update.UpdateError, "yay -Syu tir"):
+                update.install("27.01.03")
+        with mock.patch.object(update, "__file__", "/usr/local/lib/python3.13/dist-packages/tir/update.py"):
+            self.assertEqual(update.method(), "pip")
+
+    def test_pypi(self):
+        from importlib import metadata
+
+        with mock.patch.object(metadata, "distribution", return_value=object()):
+            self.assertEqual(update.distribution(), "tir-calendar")
+            self.assertEqual(update.command("27.01.03")[-3:], ["install", "--upgrade", "tir-calendar"])
+        with mock.patch.object(metadata, "distribution", side_effect=metadata.PackageNotFoundError("tir-calendar")):
+            self.assertEqual(update.distribution(), "tir")
+
+    def test_check_due(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ, {"TIR_CACHE_DIR": folder}):
+            today = datetime.date(2027, 1, 2)
+            self.assertTrue(update.check_due(today))
+            update.remember("27.01.02", today)
+            self.assertFalse(update.check_due(today + datetime.timedelta(days=6)))
+            self.assertTrue(update.check_due(today + datetime.timedelta(days=7)))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -17,6 +17,12 @@ def main() -> int:
         status = greet(arguments[1:])
         if status is not None:
             return status
+    elif arguments[:1] == ["prompt"]:
+        from .quick import prompt
+
+        status = prompt(arguments[1:])
+        if status is not None:
+            return status
     from .cli import main as run
 
     return run()

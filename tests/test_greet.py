@@ -174,5 +174,118 @@ class QuickTest(GreetCase):
         self.assertEqual(quick.days_duration(datetime.timedelta(minutes=-5)), "0h 00m")
 
 
+class PersianGreetTest(GreetCase):
+    def setUp(self):
+        super().setUp()
+        config.save("language", "fa")
+
+    def test_logical(self):
+        self.save_year()
+        lines = self.greet()
+        self.assertEqual(lines[0], "▌ پنج\u200cشنبه ۱۰ دی ۱۴۰۵ · ۳۱ دسامبر ۲۰۲۶ · ۲۱ رجب ۱۴۴۸")
+        self.assertEqual(
+            lines[1], "▌ اذان مغرب ۱۶:۵۵، ۴۶ دقیقه دیگر · مبعث رسول اکرم (ص)، ۶ روز دیگر · ۸۰ روز تا نوروز ۱۴۰۶"
+        )
+
+    def test_right_to_left(self):
+        import unicodedata
+
+        self.save_year()
+        paint = Painter(None, UNICODE_GLYPHS, "visual")
+        lines = self.greet(paint=paint, width=120)
+        for line in lines:
+            self.assertEqual(len(line), 119)  # against the right edge, one cell away
+            self.assertTrue(line.endswith(" ▐"))
+        reading = unicodedata.normalize("NFKC", lines[0].rstrip()[::-1])  # the way it is read
+        self.assertTrue(reading.startswith("▐ پنجشنبه "), reading)
+        self.assertLess(reading.index("دی"), reading.index("دسامبر"))
+        narrow = self.greet(paint=paint, width=40)
+        self.assertTrue(all(len(line) <= 40 for line in narrow))
+
+    def test_reminders_and_news(self):
+        events_file = os.path.join(os.environ["TIR_CONFIG_DIR"], "events.txt")
+        with open(events_file, "w", encoding="utf-8") as stream:
+            stream.write("1405/10/10 Dentist 16:30\nyearly 1370/10/11 تولد سارا\n")
+        lines = self.greet()
+        self.assertEqual(lines[2], "▌ امروز: Dentist ۱۶:۳۰ · تولد سارا (۳۵)، فردا")
+        short = self.greet(short=True)
+        self.assertEqual(len(short), 1)
+        self.assertIn("امروز: Dentist", short[0])
+
+    def test_tahvil(self):
+        lines = self.greet(now=moment(1405, 12, 29, 20, 0))
+        self.assertIn("تحویل سال ۲۳:۵۵، ۳ ساعت و ۵۵ دقیقه دیگر", lines[1])
+        self.assertIn("سال نو مبارک!", self.greet(now=moment(1405, 12, 29, 23, 56))[1])
+
+
+class PoemTest(GreetCase):
+    COUPLET = ("الا یا ایها الساقی ادر کاسا و ناولها", "که عشق آسان نمود اول ولی افتاد مشکل\u200cها")
+
+    def test_poem(self):
+        config.save("greeting_poem", "on")
+        self.save_year(days_ago=0)
+        self.greet()
+        self.spawn.assert_called_once()  # no couplet yet: downloaded in the background
+        cache.save("poem", {"couplet": list(self.COUPLET)}, NOW.date())
+        lines = self.greet()
+        self.assertEqual(lines[-1], f"▌ {self.COUPLET[0]}  ·  {self.COUPLET[1]} – حافظ")
+        self.assertTrue(self.greet(width=60)[-1].startswith(f"▌ {self.COUPLET[0]} –"))  # half of it
+        config.save("greeting_poem", "off")
+        self.assertNotIn("حافظ", "\n".join(self.greet()))
+
+    def test_refresh_downloads_the_couplet_of_the_day(self):
+        from tir import fal, update
+
+        config.save("greeting_poem", "on")
+        ghazal = fal.Ghazal("غزل ۱", [self.COUPLET, ("یک", "دو")], "https://ganjoor.net/hafez/ghazal/sh1")
+        with (
+            mock.patch("tir.data.Data.prefetch"),
+            mock.patch.object(fal, "fetch", return_value=ghazal),
+            mock.patch.object(update, "latest", return_value="27.01.01") as latest,
+        ):
+            greet.refresh(NOW.date())
+            greet.refresh(NOW.date())
+        self.assertEqual(latest.call_count, 1)  # a new version is looked for once a week
+        found = greet.saved_poem()
+        self.assertEqual(found[0], NOW.date())
+        self.assertIn(found[1], [list(self.COUPLET), ["یک", "دو"]])
+
+
+class PromptTest(GreetCase):
+    def test_prompt_text(self):
+        facts = greet.build(NOW, self.city, background=False, save=False)
+        self.assertEqual(quick.prompt_text(facts, NOW), "10 Dey")
+        self.assertEqual(
+            quick.prompt_text(facts, NOW, "{weekday} {jd} {jmonth} · {azan} {azan_time} in {azan_in}"),
+            "5-Shanbeh 10 Dey · Azan-e Maghreb 16:55 in 46m",
+        )
+        self.assertEqual(quick.prompt_text(facts, NOW, "{jd}/{jm}", persian_digits=True), "۱۰/۱۰")
+        with self.assertRaises(KeyError):
+            quick.prompt_text(facts, NOW, "{nonsense}")
+        with self.assertRaises(ValueError):
+            quick.prompt_text(facts, NOW, "{jd")
+
+    def test_persian_prompt(self):
+        config.save("language", "fa")
+        facts = greet.build(NOW, self.city, background=False, save=False)
+        with mock.patch.dict(os.environ, {"TIR_PERSIAN": "logical"}):
+            self.assertEqual(quick.prompt_text(facts, NOW), "۱۰ دی")
+        with mock.patch.dict(os.environ, {"TIR_PERSIAN": "visual"}):
+            self.assertEqual(quick.prompt_text(facts, NOW), Painter(None, None, "visual").fa("۱۰ دی"))
+
+    def test_quick_path(self):
+        now = datetime.datetime.now()
+        greet.build(now, self.city, background=False)  # saves today's facts
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            self.assertEqual(quick.prompt([]), 0)
+        solar = jalali.date_info(now.date())
+        from tir.model import SOLAR_MONTHS
+
+        self.assertEqual(output.getvalue().strip(), f"{solar.day} {SOLAR_MONTHS[solar.month - 1]}")
+        self.assertIsNone(quick.prompt(["--print", "bash"]))  # the full program
+        self.assertIsNone(quick.prompt(["{nonsense}"]))
+
+
 if __name__ == "__main__":
     unittest.main()

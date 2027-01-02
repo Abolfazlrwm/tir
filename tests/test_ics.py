@@ -48,5 +48,76 @@ class CalendarTest(unittest.TestCase):
         self.assertIn("SUMMARY:مبعث رسول اکرم (ص)", document)
 
 
+CALENDAR = """BEGIN:VCALENDAR\r
+VERSION:2.0\r
+BEGIN:VEVENT\r
+SUMMARY:Sara's birth\r
+ day\r
+DTSTART;VALUE=DATE:19910803\r
+RRULE:FREQ=YEARLY\r
+BEGIN:VALARM\r
+ACTION:DISPLAY\r
+SUMMARY:not the title\r
+END:VALARM\r
+END:VEVENT\r
+BEGIN:VEVENT\r
+SUMMARY:Flight to Rome\\, gate B\r
+DTSTART:20270214T130000Z\r
+END:VEVENT\r
+BEGIN:VEVENT\r
+SUMMARY:Rent\r
+DTSTART;VALUE=DATE:20270101\r
+RRULE:FREQ=MONTHLY;BYMONTHDAY=1\r
+END:VEVENT\r
+BEGIN:VEVENT\r
+SUMMARY:Old meeting\r
+DTSTART;TZID=Asia/Tehran:20261201T100000\r
+END:VEVENT\r
+BEGIN:VEVENT\r
+SUMMARY:Moved occurrence\r
+DTSTART:20270110T100000Z\r
+RECURRENCE-ID:20270109T100000Z\r
+END:VEVENT\r
+BEGIN:VEVENT\r
+SUMMARY:Cancelled\r
+DTSTART;VALUE=DATE:20270301\r
+STATUS:CANCELLED\r
+END:VEVENT\r
+BEGIN:VEVENT\r
+SUMMARY:Mother's Day\r
+DTSTART;VALUE=DATE:20270509\r
+RRULE:FREQ=YEARLY;BYMONTH=5;BYDAY=2SU\r
+END:VEVENT\r
+END:VCALENDAR\r
+"""
+
+
+class ReadTest(unittest.TestCase):
+    def test_parse(self):
+        found = ics.parse(CALENDAR)
+        self.assertEqual(
+            [(item.summary, item.date.isoformat(), item.time, item.repeat) for item in found],
+            [
+                ("Sara's birthday", "1991-08-03", "", "yearly"),
+                ("Flight to Rome, gate B", "2027-02-14", "16:30", ""),  # 13:00 UTC in Iran time
+                ("Rent", "2027-01-01", "", "monthly"),
+                ("Old meeting", "2026-12-01", "10:00", ""),
+                ("Mother's Day", "2027-05-09", "", "other"),
+            ],
+        )
+        self.assertEqual(ics.parse("not a calendar"), [])
+
+    def test_from_calendar(self):
+        from tir import events
+
+        today = datetime.date(2027, 1, 2)
+        existing = [events.parse_line("yearly g:08/03 Sara's birthday")]
+        found, skipped = events.from_calendar(ics.parse(CALENDAR), today, existing)
+        self.assertEqual([reminder.line() for reminder in found], ["1405/11/25 Flight to Rome, gate B 16:30"])
+        self.assertEqual(skipped, {"past": 1, "repeating": 2, "known": 1})
+        again, _ = events.from_calendar(ics.parse(CALENDAR), today)
+        self.assertEqual(again[0].line(), "yearly g:08-03 Sara's birthday")
+
+
 if __name__ == "__main__":
     unittest.main()

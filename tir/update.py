@@ -51,6 +51,15 @@ def latest(timeout: float = 10) -> str:
     return str(tag).lstrip("v")
 
 
+CHECK_EVERY_DAYS = 7
+
+
+def check_due(today: datetime.date) -> bool:
+    """Whether the last look for a new version is a week old, or there was none."""
+    found = cache.load_saved("update")
+    return found is None or (today - found[0]).days >= CHECK_EVERY_DAYS
+
+
 def remember(version: str, today: datetime.date) -> None:
     cache.save("update", {"latest": version}, today)
 
@@ -74,15 +83,39 @@ def archive() -> Path | None:
     return path if path.suffix.lower() == ".pyz" else None
 
 
+PYPI_NAME = "tir-calendar"  # "tir" is taken on PyPI
+WINGET_ID = "Abolfazlrwm.tir"
+HOMEBREW_FORMULA = "abolfazlrwm/tir/tir"
+
+
+def distribution() -> str:
+    """The name of the installed package: "tir-calendar" when it came from PyPI, else "tir"."""
+    from importlib import metadata
+
+    try:
+        metadata.distribution(PYPI_NAME)
+    except metadata.PackageNotFoundError:
+        return "tir"
+    return PYPI_NAME
+
+
 def method() -> str:
-    """How tir was installed: "scoop", "windows", "archive", "pipx" or "pip"."""
+    """How tir was installed: "scoop", "winget", "windows", "homebrew", "archive", "system", "pipx" or "pip"."""
     if getattr(sys, "frozen", False):
         folders = [folder.lower() for folder in Path(sys.executable).parts]
-        return "scoop" if "scoop" in folders and "apps" in folders else "windows"
-    if archive() is not None:
-        return "archive"
+        if "scoop" in folders and "apps" in folders:
+            return "scoop"
+        if "winget" in folders and "packages" in folders:
+            return "winget"
+        return "windows"
+    found = archive()
+    if found is not None:
+        return "homebrew" if "Cellar" in found.parts else "archive"
     if "pipx" in Path(sys.prefix).parts:
         return "pipx"
+    module = Path(__file__).as_posix()
+    if module.startswith("/usr/") and not module.startswith("/usr/local/"):  # e.g. the AUR package
+        return "system"
     return "pip"
 
 
@@ -91,10 +124,18 @@ def command(version: str) -> list[str]:
     kind = method()
     if kind == "scoop":
         return ["scoop", "update", "tir"]
+    if kind == "winget":
+        return ["winget", "upgrade", "--id", WINGET_ID]
     if kind == "windows":
         return ["powershell", "-NoProfile", "-Command", WINDOWS_INSTALL]
+    if kind == "homebrew":
+        return ["brew", "upgrade", HOMEBREW_FORMULA]
     if kind == "pipx":
+        if distribution() == PYPI_NAME:
+            return ["pipx", "upgrade", PYPI_NAME]
         return ["pipx", "install", "--force", wheel(version)]
+    if distribution() == PYPI_NAME:
+        return [sys.executable, "-m", "pip", "install", "--upgrade", PYPI_NAME]
     return [sys.executable, "-m", "pip", "install", "--upgrade", wheel(version)]
 
 
@@ -105,10 +146,13 @@ def install(version: str) -> str:
     import urllib.request
 
     kind = method()
-    if kind == "scoop":
-        raise UpdateError("a running program cannot replace itself; run: scoop update tir")
+    if kind in ("scoop", "winget"):
+        how = subprocess.list2cmdline(command(version))
+        raise UpdateError(f"a running program cannot replace itself; run: {how}")
     if kind == "windows":
         raise UpdateError(f"a running program cannot replace itself; in PowerShell, run: {WINDOWS_INSTALL}")
+    if kind == "system":
+        raise UpdateError("tir came with a package of your system; update it there, e.g. yay -Syu tir")
     if kind == "archive":
         target = archive()
         assert target is not None
@@ -120,7 +164,10 @@ def install(version: str) -> str:
         except (urllib.error.URLError, OSError, subprocess.SubprocessError) as error:
             raise UpdateError(f"could not download tir {version} ({error})") from error
         return f"Installed tir {version} in {target}"
-    result = subprocess.run(command(version), check=False)
+    try:
+        result = subprocess.run(command(version), check=False)
+    except OSError as error:
+        raise UpdateError(f"{command(version)[0]} could not be started ({error})") from error
     if result.returncode != 0:
         raise UpdateError("the installation failed; see above")
     return f"Installed tir {version}"

@@ -13,7 +13,18 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from . import __issues_url__, __original_url__, __url__, __version__, config, holidays, jalali, prayer, render
+from . import (
+    __issues_url__,
+    __original_url__,
+    __url__,
+    __version__,
+    config,
+    holidays,
+    jalali,
+    prayer,
+    prompts,
+    render,
+)
 from .data import Data
 from .model import SOLAR_MONTHS, SOLAR_MONTHS_FA, Snapshot
 from .style import Painter, painter, prepare_output
@@ -56,13 +67,21 @@ commands:
   tir until TARGET          a countdown: tir until nowruz, tir until 1406/01/01
   tir age BIRTHDAY          an age in the Jalali calendar and the next birthday
   tir nowruz [YEAR]         the moment of Tahvil-e Sal and the countdown to it
-  tir config [KEY] [VALUE]  settings: city, style, notifications, greeting
+  tir agenda [DAYS]         the coming holidays, special days and your events in one list
+  tir browse [DATE]         a calendar to walk through with the arrow keys
+  tir fal                   a fal of Hafez from ganjoor.net
+  tir notify install        notifications at each azan, for your events and holidays
+  tir prompt                today's date for the prompt of a shell (--print starship)
+  tir config [KEY] [VALUE]  settings: city, language, theme, greeting and more
   tir doctor                what tir sees on this computer
 
 examples:
   tir setup                 the greeting in every new terminal (undo: tir setup --remove)
   tir events add 1370/05/12 "Sara's birthday" --yearly
   tir config city shiraz    prayer times of Shiraz everywhere
+  tir config language fa    the greeting, the notifications and tir agenda in Persian
+  tir events import calendar.ics
+                            your events from Google Calendar, Outlook or a phone
   tir -f "{weekday_fa} {jd} {jmonth_fa}" -p
                             one line for a status bar: پنج‌شنبه ۱۰ دی
   tir --json                today's data for scripts
@@ -294,6 +313,18 @@ def build_parser() -> argparse.ArgumentParser:
         "remove", aliases=["rm", "delete"], help="remove an event", description="Remove an event."
     )
     event_remove.add_argument("event", help="its number, as tir events shows it, or a word of its title")
+    event_import = actions.add_parser(
+        "import",
+        help="add the events of a calendar file (.ics)",
+        description="Add the events of an iCalendar file, e.g. one exported from Google Calendar, Outlook or "
+        "a phone. Yearly events repeat every year on their Gregorian day, and single events from today on are "
+        "added with their time; events that repeat in other ways, past events and those already there are "
+        "left out.",
+    )
+    event_import.add_argument("source", help="a .ics file, an https:// or webcal:// address, or - for the input")
+    event_import.add_argument(
+        "-n", "--dry-run", action="store_true", help="show what would be added, without adding it"
+    )
     events.add_argument("--path", action="store_true", help="print the path of the events file")
     events.add_argument(
         "--ics",
@@ -383,6 +414,52 @@ def build_parser() -> argparse.ArgumentParser:
         description="Print the script that completes the commands of tir with the Tab key (tir setup installs it).",
     )
     completion.add_argument("shell", choices=("powershell", "pwsh", "bash", "zsh", "fish"), help="the shell")
+
+    agenda = commands.add_parser(
+        "agenda",
+        aliases=["upcoming"],
+        help="the coming days in one list",
+        description="The coming days in one list: the official holidays, Shab-e Yalda, Chaharshanbe Suri, the "
+        "Tahvil, the start of Ramadan and your events (in Persian with tir config language fa).",
+    )
+    agenda.add_argument("days", nargs="?", default="30", help="how many days (default: 30)")
+    agenda.add_argument(
+        "-a", "--all", dest="occasions", action="store_true", help="also the other occasions of time.ir"
+    )
+    agenda.add_argument("--fa", dest="persian", action="store_true", default=argparse.SUPPRESS, help="in Persian")
+    _add_common_options(agenda, main=False)
+
+    prompt = commands.add_parser(
+        "prompt",
+        help="today's date for the prompt of a shell",
+        description="Today's date for the prompt of a shell, quickly and offline: 12 Dey (or ۱۲ دی with tir "
+        "config language fa). --print shows the lines for Starship, Oh My Posh, PowerShell, bash, zsh or fish.",
+    )
+    prompt.add_argument(
+        "format", nargs="?", help='fields of tir -f, e.g. "{weekday_fa} {jd} {jmonth_fa}"; also {time} and {azan_in}'
+    )
+    prompt.add_argument(
+        "-p", "--persian-digits", action="store_true", default=argparse.SUPPRESS, help="write the digits in Persian"
+    )
+    prompt.add_argument("--print", dest="snippet", metavar="TOOL", choices=prompts.TOOLS, help=", ".join(prompts.TOOLS))
+    _add_common_options(prompt, main=False)
+
+    notify_command = commands.add_parser(
+        "notify",
+        help="notifications at each azan, for your events and holidays",
+        description="Notifications at their time, even when no terminal is open: at each azan of your city "
+        "(tir config notify_before: minutes before it), your events of the day in the morning and tomorrow's "
+        "holiday in the evening. install starts them at every login, remove stops them; test shows one now.",
+    )
+    notify_command.add_argument(
+        "action",
+        nargs="?",
+        default="status",
+        choices=("status", "install", "remove", "test", "watch"),
+        help="status (default), install, remove, test, or watch (what runs in the background)",
+    )
+    notify_command.add_argument("--json", action="store_true", help="the status as JSON")
+    _add_common_options(notify_command, main=False)
 
     update = commands.add_parser(
         "update",
@@ -579,7 +656,7 @@ def run_holidays(context: Context) -> str:
 
         document = ics.calendar(found, year.year, context.options.persian)
         return _write(target, document, f"the {len(found)} official holidays of {year.year}")
-    lines = render.holidays_view(year, found, context.today, context.paint, context.options.persian)
+    lines = render.holidays_view(year, found, context.today, context.paint, _persian(context))
     return "\n".join([*lines, "", render.footer_line(year.source, context.paint)])
 
 
@@ -600,7 +677,9 @@ def run_azan(context: Context) -> str:
     date = _date(options.date, context.today) if options.date else context.today
     city = _city(options.city)
     times = context.data.prayer_times(city, date)
-    return "\n".join(render.prayer_view(times, context.now, paint, options.persian))
+    from . import quick
+
+    return "\n".join(render.prayer_view(times, context.now, paint, _persian(context), quick.terminal_width()))
 
 
 def run_live(context: Context) -> str:
@@ -734,6 +813,53 @@ def _event_from_arguments(options: argparse.Namespace, today: datetime.date) -> 
     return events.parse_line(line)
 
 
+def _read_source(source: str) -> str:
+    """The text of a file, of an address or of the standard input ("-")."""
+    if source == "-":
+        return sys.stdin.read()
+    if re.match(r"(?i)(https?|webcal)://", source):
+        import urllib.error
+        import urllib.request
+
+        address = re.sub(r"(?i)^webcal://", "https://", source)
+        request = urllib.request.Request(address, headers={"User-Agent": f"tir/{__version__} (+{__url__})"})
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                return str(response.read().decode("utf-8-sig", errors="replace"))
+        except (urllib.error.URLError, OSError, ValueError) as error:
+            raise UsageError(f"could not download {source} ({error})") from None
+    try:
+        return Path(source).read_text(encoding="utf-8-sig", errors="replace")
+    except OSError as error:
+        raise UsageError(f"could not read {source}: {error.strerror or error}") from None
+
+
+def _import_events(context: Context) -> str:
+    from . import events, ics
+
+    options, today = context.options, context.today
+    items = ics.parse(_read_source(options.source))
+    if not items:
+        raise UsageError(f"{options.source} has no events (is it an iCalendar file?)")
+    existing = events.load()[0] if events.events_file().exists() else []
+    found, skipped = events.from_calendar(items, today, existing)
+    notes = []
+    if skipped["past"]:
+        notes.append(f"{skipped['past']} past")
+    if skipped["repeating"]:
+        notes.append(f"{skipped['repeating']} repeating monthly, weekly or daily (tir cannot repeat them)")
+    if skipped["known"]:
+        notes.append(f"{skipped['known']} already there")
+    left_out = f"; left out: {', '.join(notes)}" if notes else ""
+    lines = [f"  {reminder.line()}" for reminder in found]
+    if options.dry_run:
+        return "\n".join([f"Would add {len(found)} of the {len(items)} events{left_out}:", *lines])
+    if not found:
+        return f"Nothing to add from the {len(items)} events{left_out}."
+    path = events.add_many(found)
+    return "\n".join([f"Added {len(found)} of the {len(items)} events to {path}{left_out}:", *lines])
+
+
 def run_events(context: Context) -> str:
     from . import events
 
@@ -756,6 +882,8 @@ def run_events(context: Context) -> str:
         except (LookupError, ValueError) as error:
             raise UsageError(str(error)) from None
         return f"Removed: {removed.line()}"
+    if action == "import":
+        return _import_events(context)
     path = events.events_file()
     if options.path:
         return str(path)
@@ -973,6 +1101,100 @@ def run_completion(context: Context) -> str:
     return completion.script(context.options.shell, build_parser()).rstrip("\n")
 
 
+def _persian(context: Context) -> bool:
+    """Persian output: --fa, or tir config language fa."""
+    return bool(getattr(context.options, "persian", False)) or config.get("language") == "fa"
+
+
+def run_agenda(context: Context) -> str:
+    from . import agenda, events, quick
+
+    text = str(context.options.days).strip().translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹", "0123456789"))
+    if not text.isdigit() or not 1 <= int(text) <= 366:
+        raise UsageError("the number of days must be between 1 and 366")
+    days = int(text)
+    reminders: list[events.Reminder] = []
+    if events.events_file().exists():
+        reminders, problems = events.load()
+        for problem in problems:
+            context.data.warn(f"{events.events_file()}: {problem}")
+    persian = _persian(context)
+    items = agenda.collect(context.data, context.today, days, reminders, context.options.occasions, persian)
+    return "\n".join(agenda.view(items, context.today, days, context.paint, persian, quick.terminal_width()))
+
+
+def run_prompt(context: Context) -> str:
+    from . import greet, quick
+
+    options = context.options
+    if options.snippet:
+        return prompts.snippet(options.snippet).rstrip("\n")
+    facts = greet.build(context.now, _home_city(context.data), background=not options.offline)
+    try:
+        return quick.prompt_text(facts, context.now, options.format, getattr(options, "persian_digits", False))
+    except KeyError as error:
+        from .formatting import FORMAT_FIELDS
+
+        names = ", ".join(name for names in FORMAT_FIELDS for name in names.split(", "))
+        raise UsageError(f"unknown field {{{error.args[0]}}}; the fields are: {names}") from None
+    except ValueError as error:
+        raise UsageError(f"invalid format {options.format!r} ({error})") from None
+
+
+def run_notify(context: Context) -> str:
+    from . import notifier, notify
+
+    options, paint = context.options, context.paint
+    action = options.action
+    if action == "watch":
+        if sys.stdout is None:  # a program without a window (pythonw, tirw.exe)
+            sys.stdout = sys.stderr = open(os.devnull, "w")  # noqa: SIM115
+        if not notifier.watch():
+            return "tir notify already runs."
+        return ""
+    if action == "test":
+        persian = config.get("language") == "fa"
+        message = "اعلان\u200cها کار می\u200cکنند." if persian else "Notifications work."
+        try:
+            notify.notify("tir", message)
+        except notify.NotificationError as error:
+            raise UsageError(f"no notification could be shown: {error}") from None
+        return "A notification was sent; if none came up, see the notification settings of your system."
+    if action == "install":
+        try:
+            where = notifier.install()
+        except OSError as error:
+            raise UsageError(f"could not set up the notifications: {error}") from None
+        return "\n".join(
+            [
+                "tir will notify you at each azan, of your events and of tomorrow's holidays,",
+                f"from every login on ({where}). It runs now too.",
+                paint(
+                    "Try it: tir notify test. Settings: notify_azan, notify_before, notify_events. "
+                    "Undo: tir notify remove",
+                    "note",
+                ),
+            ]
+        )
+    if action == "remove":
+        removed = notifier.uninstall()
+        return "tir no longer notifies you." if removed else "tir notify was not set up."
+    if options.json:
+        return notifier.status_json(context.now)
+    persian = config.get("language") == "fa"
+    where = notifier.installed()
+    pid = notifier.running()
+    ok = paint(paint.glyph("ok"), "good")
+    lines = [
+        f"  {ok if where else ' '} {'Starts at login':<16} " + (where or paint("no (tir notify install)", "note")),
+        f"  {ok if pid else ' '} {'Running':<16} " + (f"yes (process {pid})" if pid else paint("no", "note")),
+    ]
+    coming = [alert for alert in notifier.today_alerts(context.now) if alert.moment > context.now]
+    lines += ["", paint("Still to come today", "title") if coming else paint("Nothing more today.", "note")]
+    lines += ["  " + paint.fa(notifier.describe(alert, persian)) for alert in coming]
+    return "\n".join(lines)
+
+
 def run_update(context: Context) -> str:
     from . import update
 
@@ -1028,6 +1250,10 @@ COMMANDS: dict[str | None, Callable[[Context], str]] = {
     "completion": run_completion,
     "update": run_update,
     "upgrade": run_update,
+    "agenda": run_agenda,
+    "upcoming": run_agenda,
+    "prompt": run_prompt,
+    "notify": run_notify,
 }
 
 

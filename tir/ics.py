@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import datetime
 import zlib
 from collections.abc import Sequence
@@ -96,6 +97,130 @@ def calendar(
         for holiday in holidays
     ]
     return document(name, entries, stamp)
+
+
+# Reading calendar files (tir events import)
+
+_IRAN = datetime.timezone(datetime.timedelta(hours=3, minutes=30))
+
+
+@dataclass(frozen=True)
+class CalendarEvent:
+    """An event of a calendar file."""
+
+    date: datetime.date
+    time: str  # "HH:MM" in Iran time, or "" for a whole day
+    summary: str
+    repeat: str  # "" (once), "yearly", or a rule that tir cannot repeat: "monthly", "weekly", "daily", "other"
+    until: datetime.date | None = None  # the last day of a repeating event
+
+
+def unfold(text: str) -> list[str]:
+    """The content lines of a calendar file (RFC 5545, section 3.1)."""
+    lines: list[str] = []
+    for line in text.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+        if line[:1] in (" ", "\t") and lines:
+            lines[-1] += line[1:]
+        else:
+            lines.append(line)
+    return lines
+
+
+def unescape(text: str) -> str:
+    result = []
+    characters = iter(text)
+    for character in characters:
+        if character == "\\":
+            following = next(characters, "")
+            result.append("\n" if following in ("n", "N") else following)
+        else:
+            result.append(character)
+    return "".join(result)
+
+
+def _moment(value: str, parameters: dict[str, str]) -> tuple[datetime.date, str]:
+    """The day (and time, in Iran time) of a DTSTART value."""
+    value = value.strip()
+    if "T" not in value:
+        return datetime.datetime.strptime(value[:8], "%Y%m%d").date(), ""
+    moment = datetime.datetime.strptime(value[:15], "%Y%m%dT%H%M%S")
+    if value.endswith("Z"):
+        moment = moment.replace(tzinfo=datetime.timezone.utc).astimezone(_IRAN).replace(tzinfo=None)
+    elif "TZID" in parameters:
+        try:
+            from zoneinfo import ZoneInfo
+
+            zone = ZoneInfo(parameters["TZID"].strip('"'))
+            moment = moment.replace(tzinfo=zone).astimezone(_IRAN).replace(tzinfo=None)
+        except Exception:  # an unknown zone, or no time zone database: the time as written
+            pass
+    return moment.date(), f"{moment:%H:%M}"
+
+
+def _rule(text: str) -> tuple[str, datetime.date | None]:
+    """What tir makes of an RRULE: its kind of repetition, and its last day."""
+    parts = dict(part.split("=", 1) for part in text.upper().split(";") if "=" in part)
+    until: datetime.date | None = None
+    if "UNTIL" in parts:
+        try:
+            until = datetime.datetime.strptime(parts["UNTIL"][:8], "%Y%m%d").date()
+        except ValueError:
+            until = None
+    frequency = parts.get("FREQ", "")
+    simple = parts.get("INTERVAL", "1") == "1" and not any(
+        key.startswith("BY") and key not in ("BYMONTH", "BYMONTHDAY") for key in parts
+    )
+    if frequency == "YEARLY" and simple:
+        return "yearly", until
+    return {"MONTHLY": "monthly", "WEEKLY": "weekly", "DAILY": "daily"}.get(frequency, "other"), until
+
+
+def _event(fields: dict[str, tuple[dict[str, str], str]]) -> CalendarEvent:
+    if "RECURRENCE-ID" in fields:  # a changed occurrence of a repeating event
+        raise ValueError("an occurrence")
+    if fields.get("STATUS", ({}, ""))[1].strip().upper() == "CANCELLED":
+        raise ValueError("cancelled")
+    parameters, value = fields["DTSTART"]
+    date, clock = _moment(value, parameters)
+    summary = " ".join(unescape(fields.get("SUMMARY", ({}, ""))[1]).split()) or "(no title)"
+    repeat, until = _rule(fields["RRULE"][1]) if "RRULE" in fields else ("", None)
+    return CalendarEvent(date, clock, summary, repeat, until)
+
+
+def parse(text: str) -> list[CalendarEvent]:
+    """The events of a calendar file; those that cannot be read are left out."""
+    found: list[CalendarEvent] = []
+    fields: dict[str, tuple[dict[str, str], str]] | None = None
+    depth = 0  # inside an alarm or another part of an event
+    for line in unfold(text):
+        upper = line.strip().upper()
+        if upper == "BEGIN:VEVENT":
+            fields, depth = {}, 0
+            continue
+        if fields is None:
+            continue
+        if upper.startswith("BEGIN:"):
+            depth += 1
+            continue
+        if upper.startswith("END:") and depth:
+            depth -= 1
+            continue
+        if upper == "END:VEVENT":
+            if "DTSTART" in fields:
+                with contextlib.suppress(ValueError, KeyError):
+                    found.append(_event(fields))
+            fields = None
+            continue
+        if depth or ":" not in line:
+            continue
+        head, value = line.split(":", 1)
+        name, *rest = head.split(";")
+        parameters = {}
+        for item in rest:
+            key, _, setting = item.partition("=")
+            parameters[key.upper()] = setting
+        fields.setdefault(name.strip().upper(), (parameters, value))
+    return found
 
 
 def events_calendar(items: Sequence[tuple[datetime.date, str]], stamp: datetime.datetime | None = None) -> str:

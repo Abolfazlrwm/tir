@@ -21,6 +21,10 @@ from pathlib import Path
 
 from . import config, jalali
 
+TYPE_CHECKING = False
+if TYPE_CHECKING:
+    from .ics import CalendarEvent
+
 HEADER = """\
 # Events of tir: one per line, as DATE TITLE. `tir events add` writes here too.
 #   1405/11/03 Dentist at 16:30     once, on 3 Bahman 1405 (Jalali)
@@ -235,6 +239,51 @@ def remove(which: str, path: Path | None = None) -> Reminder:
     removed = lines.pop(chosen)
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return parse_line(removed)
+
+
+def add_many(reminders: Sequence[Reminder], path: Path | None = None) -> Path:
+    """Appends events to the file, creating it with a short guide."""
+    path = path or events_file()
+    lines = _lines(path) or HEADER.rstrip("\n").splitlines()
+    lines += [reminder.line() for reminder in reminders]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+
+
+def from_calendar(
+    items: Sequence[CalendarEvent], today: datetime.date, existing: Sequence[Reminder] = ()
+) -> tuple[list[Reminder], dict[str, int]]:
+    """The events of a calendar file as events of tir, and how many were left out and why.
+
+    Yearly events repeat on their Gregorian day; single events from today on are kept, on their
+    Jalali day, with their time; events that repeat in other ways cannot be repeated by tir.
+    """
+    found: list[Reminder] = []
+    seen = {reminder.line() for reminder in existing}
+    skipped = {"past": 0, "repeating": 0, "known": 0}
+    for item in items:
+        title = " ".join(item.summary.split()) or "(no title)"
+        if item.repeat == "yearly":
+            if item.until is not None and item.until < today:
+                skipped["past"] += 1
+                continue
+            reminder = Reminder(title, "yearly", True, item.date.month, item.date.day)
+        elif item.repeat:
+            skipped["repeating"] += 1
+            continue
+        elif item.date < today:
+            skipped["past"] += 1
+            continue
+        else:
+            year, month, day = jalali.from_gregorian(item.date)
+            reminder = Reminder(f"{title} {item.time}" if item.time else title, "once", False, month, day, year)
+        if reminder.line() in seen:
+            skipped["known"] += 1
+            continue
+        seen.add(reminder.line())
+        found.append(reminder)
+    return found, skipped
 
 
 def upcoming(reminders: Sequence[Reminder], today: datetime.date, days: int) -> list[tuple[datetime.date, Reminder]]:

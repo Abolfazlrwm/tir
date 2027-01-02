@@ -128,6 +128,7 @@ UNICODE_GLYPHS: dict[str, str] = {
     "arrow": "→",
     "dash": "–",
     "bar": "▌",
+    "bar_end": "▐",
     "ok": "✓",
 }
 ASCII_GLYPHS: dict[str, str] = {
@@ -148,6 +149,7 @@ ASCII_GLYPHS: dict[str, str] = {
     "arrow": "->",
     "dash": "-",
     "bar": "|",
+    "bar_end": "|",
     "ok": "+",
 }
 

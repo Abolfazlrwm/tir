@@ -409,6 +409,95 @@ class CliTest(unittest.TestCase):
             status, _, errors = self.run_tir("update")
         self.assertEqual((status, "GitHub is not reachable" in errors), (2, True))
 
+    def test_agenda(self):
+        self.run_tir("events", "add", "1405/10/12", "Lunch")
+        status, output, _ = self.run_tir("agenda", "-C")
+        self.assertEqual(status, 0)
+        lines = output.splitlines()
+        self.assertEqual(lines[0], "  Agenda · 10 Dey \u2013 10 Bahman 1405")
+        self.assertRegex(output, r"in 2 days\s+Shanbeh\s+12 Dey\s+Lunch")
+        self.assertRegex(output, r"in 6 days\s+4-Shanbeh\s+16 Dey\s+Mab'ath \*")
+        _, output, _ = self.run_tir("agenda", "10", "--fa", "-C")
+        self.assertIn("برنامهٔ روزهای پیش رو", output)
+        self.assertIn("مبعث رسول اکرم (ص)", output)
+        status, _, errors = self.run_tir("agenda", "400")
+        self.assertEqual((status, "between 1 and 366" in errors), (2, True))
+
+    def test_prompt(self):
+        status, output, _ = self.run_tir("prompt")
+        self.assertEqual((status, output.strip()), (0, "10 Dey"))
+        with mock.patch.dict(os.environ, {"TIR_PERSIAN": "logical"}):
+            _, output, _ = self.run_tir("prompt", "{weekday_fa} {jd} {jmonth_fa}", "-p")
+        self.assertEqual(output.strip(), "پنج\u200cشنبه ۱۰ دی")
+        _, output, _ = self.run_tir("prompt", "--print", "starship")
+        self.assertIn("[custom.tir]", output)
+        status, _, errors = self.run_tir("prompt", "{nonsense}")
+        self.assertEqual((status, "unknown field {nonsense}" in errors), (2, True))
+
+    def test_notify(self):
+        from tir import notifier
+
+        with (
+            mock.patch.object(notifier, "installed", return_value=""),
+            mock.patch.object(notifier, "running", return_value=None),
+        ):
+            status, output, _ = self.run_tir("notify", "-C", "--ascii")
+        self.assertEqual(status, 0)
+        self.assertIn("no (tir notify install)", output)
+        self.assertRegex(output, r"Azan-e Maghreb: 17:2\d in Tehran")  # at 16:08
+        notify.notify.reset_mock()
+        _, output, _ = self.run_tir("notify", "test")
+        notify.notify.assert_called_once_with("tir", "Notifications work.")
+        self.assertIn("A notification was sent", output)
+        with mock.patch.object(notifier, "install", return_value="HKCU\\Run (tir notifications)") as install:
+            _, output, _ = self.run_tir("notify", "install", "-C")
+        install.assert_called_once_with()
+        self.assertIn("from every login on (HKCU\\Run (tir notifications))", output)
+        with mock.patch.object(notifier, "uninstall", return_value=True):
+            _, output, _ = self.run_tir("notify", "remove")
+        self.assertEqual(output.strip(), "tir no longer notifies you.")
+        with (
+            mock.patch.object(notifier, "installed", return_value=""),
+            mock.patch.object(notifier, "running", return_value=None),
+        ):
+            _, output, _ = self.run_tir("notify", "--json")
+        self.assertEqual(json.loads(output)["next"][0]["title"], "Azan-e Maghreb")
+
+    def test_events_import(self):
+        path = pathlib.Path(self.directory.name) / "calendar.ics"
+        path.write_text(
+            "BEGIN:VCALENDAR\nBEGIN:VEVENT\nSUMMARY:Flight\nDTSTART:20270214T130000Z\nEND:VEVENT\n"
+            "BEGIN:VEVENT\nSUMMARY:Sara\nDTSTART;VALUE=DATE:19910803\nRRULE:FREQ=YEARLY\nEND:VEVENT\n"
+            "BEGIN:VEVENT\nSUMMARY:Gym\nDTSTART;VALUE=DATE:20270104\nRRULE:FREQ=WEEKLY\nEND:VEVENT\n"
+            "END:VCALENDAR\n",
+            encoding="utf-8",
+        )
+        _, output, _ = self.run_tir("events", "import", str(path), "--dry-run")
+        self.assertTrue(output.startswith("Would add 2 of the 3 events; left out: 1 repeating"))
+        status, output, _ = self.run_tir("events", "import", str(path))
+        self.assertEqual(status, 0)
+        self.assertIn("  1405/11/25 Flight 16:30", output)
+        self.assertIn("  yearly g:08-03 Sara", output)
+        _, output, _ = self.run_tir("events", "import", str(path))
+        self.assertIn("Nothing to add from the 3 events; left out: 1 repeating monthly, weekly or daily", output)
+        self.assertIn("2 already there", output)
+        status, _, errors = self.run_tir("events", "import", str(path) + ".missing")
+        self.assertEqual((status, "could not read" in errors), (2, True))
+        status, _, errors = self.run_tir("events", "import", str(pathlib.Path(__file__)))
+        self.assertEqual((status, "has no events" in errors), (2, True))
+
+    def test_persian(self):
+        self.run_tir("config", "language", "fa")
+        _, output, _ = self.run_tir("greet", "-C")
+        self.assertTrue(output.startswith("| پنج\u200cشنبه ۱۰ دی ۱۴۰۵"), output)
+        _, output, _ = self.run_tir("azan", "-C")
+        self.assertIn("اوقات شرعی", output)
+        self.assertIn("اذان مغرب    ۱۷:۲۰", output)
+        _, output, _ = self.run_tir("holidays", "-C")
+        self.assertIn("مبعث", output)
+        status, _, errors = self.run_tir("config", "language", "de")
+        self.assertEqual((status, "one of: en, fa" in errors), (2, True))
+
     def test_stale_calendar_when_time_ir_is_down(self):
         self.run_tir("year", "-C")  # saves the calendar of 1405
         later = NOW + datetime.timedelta(days=3)
