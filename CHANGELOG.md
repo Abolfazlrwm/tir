@@ -6,6 +6,40 @@ the original tir.
 
 ## [Unreleased]
 
+## [27.01.02.4] - 2027-01-02
+
+### Added
+
+- `tir config language fa`: the greeting, the notifications, `tir agenda`, the prayer times and
+  the holidays in Persian, with Persian digits; on terminals that cannot write right to left, the
+  Persian lines are laid out from right to left and against the right edge.
+- `tir notify`: notifications at their time, even with no terminal open: at each azan (or
+  `notify_before` minutes before it), your events of the day at 9:00 and tomorrow's holiday at
+  20:00. `tir notify install` starts a small background program at every login (the registry on
+  Windows, a launch agent on macOS, an autostart entry on Linux); `remove`, `test` and a status.
+  The Windows build has `tirw.exe`, the same program without a window, for it.
+- `tir agenda`: the holidays, Shab-e Yalda, Chaharshanbe Suri, the Tahvil, the start of Ramadan and
+  your events of the coming days in one list (`-a`: with every occasion of time.ir).
+- The prayer times of 169 cities instead of 32, and of any place by its coordinates:
+  `tir config city Bajestan@34.52,58.18`. The Persian prayer times (`tir azan --fa`) are laid out
+  from right to left.
+- `tir events import`: the events of an iCalendar file or address (Google Calendar, Outlook, phones).
+- `tir prompt`: today's date for the prompt of a shell, in milliseconds and offline, with the
+  lines for Starship, Oh My Posh, PowerShell, bash, zsh and fish (`--print`).
+- `tir config greeting_poem on`: a couplet of Hafez in the greeting, a new one every day.
+- Homebrew: `brew tap abolfazlrwm/tir https://github.com/Abolfazlrwm/tir`, then
+  `brew install abolfazlrwm/tir/tir`. The release workflow also writes the AUR package and the
+  winget manifests (`packaging/`), and can publish to the AUR, winget and PyPI (as `tir-calendar`)
+  once their accounts are set up.
+- `tir doctor` shows the language and the notifications.
+
+### Changed
+
+- The background refresh looks for a new version of tir once a week at most.
+- `tir update` knows Homebrew, winget, the packages of the system (such as the AUR) and PyPI.
+- The demo and the screenshots show the agenda, the calendar to walk through, the fal and the
+  Persian greeting.
+
 ## [27.01.02.3] - 2027-01-02
 
 ### Added
@@ -177,7 +211,8 @@ A new tir for the new time.ir, with many new features.
 
 - The format of the month names.
 
-[Unreleased]: https://github.com/Abolfazlrwm/tir/compare/v27.01.02.3...HEAD
+[Unreleased]: https://github.com/Abolfazlrwm/tir/compare/v27.01.02.4...HEAD
+[27.01.02.4]: https://github.com/Abolfazlrwm/tir/compare/v27.01.02.3...v27.01.02.4
 [27.01.02.3]: https://github.com/Abolfazlrwm/tir/compare/v27.01.02.2...v27.01.02.3
 [27.01.02.2]: https://github.com/Abolfazlrwm/tir/compare/v27.01.02.1...v27.01.02.2
 [27.01.02.1]: https://github.com/Abolfazlrwm/tir/compare/v27.01.02...v27.01.02.1
