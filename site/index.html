@@ -109,6 +109,18 @@
           <p>Default, Nord, Dracula, Gruvbox, and Mono without colors: <code>tir themes</code>, then <code>tir config theme nord</code>.</p></article>
         <article class="card"><span class="icon">⌨️</span><h3>Tab completion</h3>
           <p>Commands, options, months, cities and settings complete with Tab in PowerShell, bash, zsh and fish, set up by <code>tir setup</code>.</p></article>
+        <article class="card"><span class="icon">🔔</span><h3>Notifications at their time</h3>
+          <p><code>tir notify install</code>: at each azan, for your events and tomorrow's holiday, even with no terminal open.</p></article>
+        <article class="card"><span class="icon">🗒️</span><h3>Your agenda</h3>
+          <p><code>tir agenda</code>: holidays, Yalda, Chaharshanbe Suri, the Tahvil, Ramadan and your events in one list.</p></article>
+        <article class="card"><span class="icon">🗣️</span><h3>In Persian</h3>
+          <p><code>tir config language fa</code>: the greeting, notifications, agenda and prayer times in Persian, right to left.</p></article>
+        <article class="card"><span class="icon">📍</span><h3>169 cities, or any place</h3>
+          <p>Prayer times of 169 cities, or of a place by its coordinates: <code>tir config city Bajestan@34.52,58.18</code>.</p></article>
+        <article class="card"><span class="icon">📥</span><h3>Bring your calendar</h3>
+          <p><code>tir events import calendar.ics</code> from Google Calendar, Outlook or a phone.</p></article>
+        <article class="card"><span class="icon">💲</span><h3>The date in your prompt</h3>
+          <p><code>tir prompt</code> for Starship, Oh My Posh, PowerShell, bash, zsh and fish; and a couplet of Hafez a day in the greeting.</p></article>
         <article class="card"><span class="icon">🔄</span><h3>Always up to date</h3>
           <p>The greeting tells when a new version is out; <code>tir update</code> installs it the way tir was installed, Scoop included.</p></article>
       </div>
@@ -131,6 +143,8 @@
         <figure><img src="browse.svg" alt="tir browse: a calendar to walk through, with the chosen day and its details" loading="lazy"><figcaption><code>tir browse</code></figcaption></figure>
         <figure><img src="themes.svg" alt="tir themes: the five color themes" loading="lazy"><figcaption><code>tir themes</code></figcaption></figure>
         <figure class="wide"><img src="fal.svg" alt="tir fal: a ghazal of Hafez in two columns" loading="lazy" class="small-shot"><figcaption><code>tir fal</code></figcaption></figure>
+        <figure><img src="agenda.svg" alt="tir agenda: the coming holidays and events" loading="lazy"><figcaption><code>tir agenda</code></figcaption></figure>
+        <figure><img src="greet-fa.svg" alt="the greeting of a new terminal in Persian" loading="lazy"><figcaption>In Persian: <code>tir config language fa</code></figcaption></figure>
       </div>
     </div>
   </section>
@@ -149,12 +163,14 @@
           <div class="copy-box"><code>curl -fsSL https://abolfazlrwm.github.io/tir/install.sh | sh</code><button type="button" data-copy="curl -fsSL https://abolfazlrwm.github.io/tir/install.sh | sh">Copy</button></div>
           <p>Needs Python 3.10 or later. Puts one file in <code>~/.local/share/tir</code> and the <code>tir</code> command in
             <code>~/.local/bin</code>. Read it first: <a href="install.sh">install.sh</a>.</p>
+          <p>With <a href="https://brew.sh">Homebrew</a>:</p>
+          <div class="copy-box"><code>brew tap abolfazlrwm/tir https://github.com/Abolfazlrwm/tir &amp;&amp; brew install abolfazlrwm/tir/tir</code><button type="button" data-copy="brew tap abolfazlrwm/tir https://github.com/Abolfazlrwm/tir &amp;&amp; brew install abolfazlrwm/tir/tir">Copy</button></div>
         </div>
         <div data-panel="windows" hidden>
           <div class="copy-box"><code>irm https://abolfazlrwm.github.io/tir/install.ps1 | iex</code><button type="button" data-copy="irm https://abolfazlrwm.github.io/tir/install.ps1 | iex">Copy</button></div>
           <p>In PowerShell; no Python needed. Puts tir in <code>%LOCALAPPDATA%\Programs\tir</code> and adds it to your
             <code>PATH</code>. Read it first: <a href="install.ps1">install.ps1</a>.</p>
-          <p>With <a href="https://scoop.sh">Scoop</a>:</p>
+          <p>With <a href="https://scoop.sh">Scoop</a> (or soon winget: <code>winget install Abolfazlrwm.tir</code>):</p>
           <div class="copy-box"><code>scoop bucket add tir https://github.com/Abolfazlrwm/tir; scoop install tir; tir setup</code><button type="button" data-copy="scoop bucket add tir https://github.com/Abolfazlrwm/tir; scoop install tir; tir setup">Copy</button></div>
         </div>
         <div data-panel="python" hidden>
@@ -212,6 +228,10 @@ tir will greet you in every new terminal:
             <tr><td><code>tir fal</code></td><td>a fal of Hafez: a ghazal at random from ganjoor.net</td></tr>
             <tr><td><code>tir themes</code></td><td>the color themes; <code>tir config theme NAME</code> chooses one</td></tr>
             <tr><td><code>tir update</code></td><td>the latest version, installed the way tir was (<code>--check</code> only tells)</td></tr>
+            <tr><td><code>tir agenda [DAYS]</code></td><td>the holidays, special days and your events of the coming days</td></tr>
+            <tr><td><code>tir notify install</code></td><td>notifications at each azan, for your events and holidays (<code>remove</code>, <code>test</code>)</td></tr>
+            <tr><td><code>tir prompt</code></td><td>today's date for a prompt (<code>--print starship</code>, <code>oh-my-posh</code>, <code>bash</code>...)</td></tr>
+            <tr><td><code>tir events import FILE</code></td><td>the events of a calendar file from Google Calendar, Outlook or a phone</td></tr>
           </tbody>
         </table>
       </div>
@@ -256,6 +276,11 @@ Mab'ath
         <li><code dir="ltr">tir browse</code> تقویم تعاملی با کلیدهای جهت</li>
         <li><code dir="ltr">tir themes</code> تم‌های رنگی؛ و <code dir="ltr">tir config theme nord</code></li>
         <li><code dir="ltr">tir update</code> نصب آخرین نسخه</li>
+        <li><code dir="ltr">tir config language fa</code> همه‌چیز فارسی و راست‌به‌چپ</li>
+        <li><code dir="ltr">tir notify install</code> اعلان سر هر اذان، حتی وقتی ترمینال بسته است</li>
+        <li><code dir="ltr">tir agenda</code> تعطیلات و رویدادهای روزهای پیش رو</li>
+        <li><code dir="ltr">tir config greeting_poem on</code> هر روز یک بیت حافظ در خوش‌آمد</li>
+        <li><code dir="ltr">tir events import calendar.ics</code> رویدادهای Google Calendar و گوشی</li>
       </ul>
       <p><a href="https://github.com/Abolfazlrwm/tir/blob/main/README.fa.md">راهنمای کامل فارسی در گیت‌هاب</a></p>
     </div>

@@ -38,6 +38,8 @@ irm {SITE}/install.ps1 | iex
 Both install tir for your user and run `tir setup`, which shows the date in every new terminal
 (`tir setup --remove` undoes it). With [Scoop](https://scoop.sh) on Windows:
 `scoop bucket add tir https://github.com/Abolfazlrwm/tir`, then `scoop install tir` and `tir setup`.
+With [Homebrew](https://brew.sh): `brew tap abolfazlrwm/tir https://github.com/Abolfazlrwm/tir`, then
+`brew install abolfazlrwm/tir/tir`.
 An installed tir updates itself with `tir update`. With Python on any system:
 
 ```sh

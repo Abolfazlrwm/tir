@@ -71,6 +71,7 @@ SCREENS: Sequence[tuple[str, str, Sequence[str]]] = (
     ("browse", "tir browse 1405/11/22", ("browse", "1405/11/22")),
     ("fal", "tir fal", ("fal",)),
     ("themes", "tir themes", ("themes",)),
+    ("agenda", "tir agenda", ("agenda",)),
 )
 
 # tir fal asks ganjoor.net for a ghazal at random; the screenshot shows the first one.
@@ -187,16 +188,17 @@ def segments(line: str) -> list[Segment]:
     return result
 
 
-def placed(line: str) -> list[tuple[int, Segment]]:
-    """The pieces of a line and their first cells. A line of right-to-left text only, such as a
-    couplet in two columns, is written from the right, as terminals that handle Persian do."""
+def placed(line: str, mirror: bool = True) -> list[tuple[int, Segment]]:
+    """The pieces of a line and their first cells. With ``mirror``, a line of right-to-left text
+    only, such as a couplet in two columns, is written from the right, as terminals that handle
+    Persian do."""
     pieces: list[tuple[int, Segment]] = []
     column = 0
     for piece in segments(line):
         pieces.append((column, piece))
         column += cells(piece.text)
     written = [piece for _, piece in pieces if piece.text.strip()]
-    if len(written) < 2 or not all(_RIGHT_TO_LEFT.search(piece.text) for piece in written):
+    if not mirror or len(written) < 2 or not all(_RIGHT_TO_LEFT.search(piece.text) for piece in written):
         return pieces
     mirrored = []
     for start, piece in pieces:
@@ -207,10 +209,18 @@ def placed(line: str) -> list[tuple[int, Segment]]:
     return sorted(mirrored, key=lambda item: item[0])
 
 
-def capture(arguments: Sequence[str], now: datetime.datetime | None = None) -> str:
-    """The colored output of tir with these arguments (at ``now``)."""
+class _Terminal(io.TextIOWrapper):
+    """An output that passes for a terminal: tir then writes Persian in visual order itself."""
+
+    def isatty(self) -> bool:
+        return True
+
+
+def capture(arguments: Sequence[str], now: datetime.datetime | None = None, visual: bool = False) -> str:
+    """The colored output of tir with these arguments (at ``now``); ``visual``: as on a terminal
+    that cannot write right to left, such as Windows Terminal."""
     buffer = io.BytesIO()
-    stream = io.TextIOWrapper(buffer, encoding="utf-8")
+    stream = (_Terminal if visual else io.TextIOWrapper)(buffer, encoding="utf-8")
     os.environ["FORCE_COLOR"] = "1"
     with contextlib.redirect_stdout(stream), contextlib.redirect_stderr(io.StringIO()):
         cli.main(list(arguments), now=now)
@@ -218,8 +228,9 @@ def capture(arguments: Sequence[str], now: datetime.datetime | None = None) -> s
     return buffer.getvalue().decode("utf-8")
 
 
-def greeting(now: datetime.datetime | None = None, width: int = 80) -> str:
-    """The colored greeting of a new terminal, with an example event three days later."""
+def greeting(now: datetime.datetime | None = None, width: int = 80, language: str = "en") -> str:
+    """The colored greeting of a new terminal, with an example event three days later; a Persian
+    one (``language`` "fa") is laid out as on a terminal that cannot write right to left."""
     now = now or datetime.datetime.now()
     birthday = jalali.from_gregorian(now.date() + datetime.timedelta(days=3))
     previous = os.environ.get("TIR_CONFIG_DIR")
@@ -227,9 +238,11 @@ def greeting(now: datetime.datetime | None = None, width: int = 80) -> str:
         os.environ["TIR_CONFIG_DIR"] = folder
         config.forget()
         try:
-            line = f"yearly {birthday[0] - 29}/{birthday[1]:02d}/{birthday[2]:02d} Sara's birthday"
+            title = "تولد سارا" if language == "fa" else "Sara's birthday"
+            line = f"yearly {birthday[0] - 29}/{birthday[1]:02d}/{birthday[2]:02d} {title}"
             events.add(events.parse_line(line))
-            paint = Painter(THEME, UNICODE_GLYPHS)
+            config.save("language", language)
+            paint = Painter(THEME, UNICODE_GLYPHS, "visual" if language == "fa" else "logical")
             return greet.run(now, prayer.default_city(), paint, width=width, background=False, save=False)
         finally:
             if previous is None:
@@ -255,9 +268,10 @@ def _text(piece: Segment, x: float, y: float, text: str, anchor: str = "") -> st
     return "<text {}>{}</text>".format(" ".join(attributes), html.escape(text))
 
 
-def svg(command: str, output: str) -> str:
+def svg(command: str, output: str, visual: bool = False) -> str:
     """A terminal window with a command and its output; without a command, a terminal that has
-    just opened, with the output above the prompt."""
+    just opened, with the output above the prompt. ``visual`` output has its Persian in visual
+    order already (see ``capture``): each letter is drawn in its own cell, as terminals do."""
     if command:
         lines = [f"\x1b[32m$\x1b[0m \x1b[1m{command}\x1b[0m", *output.rstrip("\n").split("\n")]
     else:
@@ -276,7 +290,7 @@ def svg(command: str, output: str) -> str:
     for row, line in enumerate(lines):
         y = TITLE_BAR + PADDING + row * LINE_HEIGHT
         baseline = y + FONT_SIZE + 1
-        for column, piece in placed(line):
+        for column, piece in placed(line, mirror=not visual):
             x = PADDING + column * CHAR_WIDTH
             length = cells(piece.text)
             if piece.background:
@@ -285,7 +299,12 @@ def svg(command: str, output: str) -> str:
                     f'<rect x="{x:.1f}" y="{y + 2:.1f}" width="{width:.1f}" height="{LINE_HEIGHT:.1f}" '
                     f'fill="{piece.background}"/>'
                 )
-            if _RIGHT_TO_LEFT.search(piece.text):
+            if visual and _RIGHT_TO_LEFT.search(piece.text):
+                for offset, character in enumerate(piece.text):
+                    if character != " ":
+                        cell = PADDING + (column + offset + 0.5) * CHAR_WIDTH
+                        parts.append(_text(piece, cell, baseline, character, anchor="middle"))
+            elif _RIGHT_TO_LEFT.search(piece.text):
                 # Persian text: one piece, as its letters join, in the middle of its cells
                 leading = len(piece.text) - len(piece.text.lstrip())
                 middle = PADDING + (column + leading + cells(piece.text.strip()) / 2) * CHAR_WIDTH
@@ -319,6 +338,9 @@ def main(folder: str = "docs") -> None:
         print("wrote", path)
     path = target / "greet.svg"
     path.write_text(svg("", greeting(width=84)), encoding="utf-8", newline="\n")
+    print("wrote", path)
+    path = target / "greet-fa.svg"
+    path.write_text(svg("", greeting(width=84, language="fa"), visual=True), encoding="utf-8", newline="\n")
     print("wrote", path)
 
 

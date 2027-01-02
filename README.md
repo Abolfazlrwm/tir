@@ -36,7 +36,18 @@ powered by [time.ir](https://www.time.ir). It greets you in every new terminal.
   joined and written right to left even in terminals that cannot do it themselves, such as Windows
   Terminal; GNOME Terminal, Konsole and the Terminal of macOS get it as it is (`tir config persian`).
 - **Fal-e Hafez**: `tir fal` opens the Divan at random: a ghazal from [ganjoor.net](https://ganjoor.net),
-  couplet by couplet, in two columns.
+  couplet by couplet, in two columns. `tir config greeting_poem on` puts a couplet of the day in the greeting.
+- **In Persian, if you like**: `tir config language fa` writes the greeting, the notifications,
+  `tir agenda`, the prayer times and the holidays in Persian, right to left, with Persian digits.
+- **Notifications at their time**: `tir notify install` notifies you at each azan (or minutes
+  before it), of your events in the morning and of tomorrow's holiday in the evening, even with no
+  terminal open: a tiny background program that starts at login, on Windows, macOS and Linux.
+- **Your agenda**: `tir agenda` lists the holidays, Shab-e Yalda, Chaharshanbe Suri, the Tahvil,
+  the start of Ramadan and your events of the coming weeks.
+- **Any place**: the prayer times of 169 cities, or of any place by its coordinates:
+  `tir config city Bajestan@34.52,58.18`.
+- **Bring your calendar**: `tir events import calendar.ics` adds the events of Google Calendar,
+  Outlook or a phone; `tir prompt` puts the date in the prompt of Starship, Oh My Posh or a shell.
 - **Your events**: birthdays, anniversaries, rent days and appointments, once, every month or every
   year, on Jalali or Gregorian dates: `tir events add 1370/05/12 "Sara's birthday" --yearly`.
   The greeting and `tir` remind you of them, and `tir events --ics` exports them.
@@ -80,6 +91,11 @@ powered by [time.ir](https://www.time.ir). It greets you in every new terminal.
 </tr>
 <tr><th colspan="2"><code>tir fal</code></th></tr>
 <tr><td colspan="2"><img src="docs/fal.svg" alt="a ghazal of Hafez in two columns, in Persian" width="100%"></td></tr>
+<tr><th><code>tir agenda</code></th><th>A new terminal, with <code>tir config language fa</code></th></tr>
+<tr>
+<td><img src="docs/agenda.svg" alt="the coming holidays and events in one list" width="100%"></td>
+<td><img src="docs/greet-fa.svg" alt="the greeting of a new terminal in Persian, right to left" width="100%"></td>
+</tr>
 </table>
 
 ## Install
@@ -103,6 +119,17 @@ scoop bucket add tir https://github.com/Abolfazlrwm/tir
 scoop install tir
 tir setup
 ```
+
+**macOS and Linux with [Homebrew](https://brew.sh)**:
+
+```sh
+brew tap abolfazlrwm/tir https://github.com/Abolfazlrwm/tir
+brew install abolfazlrwm/tir/tir
+tir setup
+```
+
+**Arch Linux**: the package is in [packaging/aur](packaging/aur) (`makepkg -si` there), and on
+its way to the AUR as `tir`; winget (`Abolfazlrwm.tir`) is on its way too, see [packaging](packaging/README.md).
 
 The install scripts install tir for your user only and then run `tir setup`, which shows the greeting in every
 new terminal. The first one puts a single file in `~/.local/share/tir` and the `tir` command in
@@ -145,6 +172,8 @@ tir will greet you in every new terminal:
 
 - Name shells to choose them: `tir setup zsh fish`. `tir setup --status` shows where tir greets,
   and `tir setup --print bash` prints the lines to add by hand.
+- In Persian: `tir config language fa`; Persian lines go from right to left, against the right
+  edge of the terminal. A couplet of Hafez, a new one every day: `tir config greeting_poem on`.
 - `tir setup` installs the Tab completion of each shell too: `tir cal ba<Tab>` gives `bahman`,
   `tir config theme <Tab>` the themes. In zsh it needs the completion system (`compinit`), which
   oh-my-zsh, Prezto and most setups load. `tir completion bash` prints the script by itself.
@@ -180,6 +209,10 @@ tir will greet you in every new terminal:
 | `tir nowruz [YEAR]` | the moment of Tahvil-e Sal, in Tehran time and UTC, and the countdown to it |
 | `tir config [KEY] [VALUE]` | the settings (`--unset`, `--path`) |
 | `tir doctor` | what tir sees: its files, settings, shells and whether time.ir answers |
+| `tir agenda [DAYS]` | the holidays, special days and your events of the next 30 days (`-a` with every occasion) |
+| `tir notify [ACTION]` | notifications at each azan, for your events and holidays: `install`, `remove`, `test` |
+| `tir prompt [FORMAT]` | today's date for the prompt of a shell (`--print starship` and others: the lines to add) |
+| `tir events import FILE` | the events of a calendar file (.ics) or address, e.g. from Google Calendar |
 | `tir fal` | a fal of Hafez: a ghazal at random from ganjoor.net (needs the internet) |
 | `tir themes` | the color themes; choose one with `tir config theme NAME` |
 | `tir completion SHELL` | the Tab completion of `powershell`, `bash`, `zsh` or `fish` (`tir setup` installs it) |
@@ -254,6 +287,11 @@ The 31st of a month falls on its last day, and 30 Esfand on 29 Esfand in common 
 | `theme` | `default` | the colors: `default`, `nord`, `dracula`, `gruvbox` or `mono` (see `tir themes`) |
 | `persian` | `auto` | Persian text: `visual` (tir joins the letters and writes them right to left), `logical` (the terminal does it) or `auto` |
 | `update_check` | `on` | look for a new version once a week, when the calendar is refreshed in the background |
+| `language` | `en` | `fa`: the greeting, the notifications, `tir agenda`, the prayer times and the holidays in Persian |
+| `greeting_poem` | `off` | a couplet of Hafez in the greeting, a new one every day (downloaded in the background) |
+| `notify_azan` | `on` | `tir notify`: a notification at each azan |
+| `notify_before` | `0` | `tir notify`: how many minutes before each azan (0-60) |
+| `notify_events` | `on` | `tir notify`: your events at 9:00, and tomorrow's holiday at 20:00 |
 
 The file is `%APPDATA%\tir\config.ini` on Windows and `~/.config/tir/config.ini` elsewhere.
 
@@ -263,6 +301,38 @@ The file is `%APPDATA%\tir\config.ini` on Windows and `~/.config/tir/config.ini`
 | `TIR_PERSIAN` | `visual` or `logical`, before the `persian` setting |
 | `TIR_CACHE_DIR`, `TIR_CONFIG_DIR` | other folders for the cache and for the settings and events |
 | `NO_COLOR`, `FORCE_COLOR` | no colors, or colors even when the output is not a terminal |
+
+## Notifications
+
+```console
+$ tir notify install
+tir will notify you at each azan, of your events and of tomorrow's holidays,
+from every login on (HKCU\Software\Microsoft\Windows\CurrentVersion\Run (tir notifications)). It runs now too.
+```
+
+`tir notify install` starts a small program, `tir notify watch`, right away and at every login:
+from the registry on Windows (without a window: `pythonw` or the `tirw.exe` of the Windows build),
+a launch agent on macOS and an autostart entry on Linux desktops. It sleeps until the next azan,
+shows a notification, and never waits for the network. `tir notify` shows what is still to come
+today, `tir notify test` shows a notification now, and `tir notify remove` stops it for good.
+With `tir config notify_before 10`, the azan comes 10 minutes early; with `tir config language fa`,
+in Persian.
+
+## The date in your prompt
+
+`tir prompt` prints today's date, `12 Dey` (or `۱۲ دی` in Persian), from the facts saved for the
+day: a few milliseconds of Python, never the network. Any field of `--format` works, with the time
+and the next azan: `tir prompt "{weekday} {jd} {jmonth} · {azan} {azan_time}"`.
+`tir prompt --print TOOL` prints the lines to add for `starship`, `oh-my-posh`, `powershell`,
+`bash`, `zsh` or `fish`; for Starship:
+
+```toml
+[custom.tir]
+command = "tir prompt"
+when = true
+format = "[$output]($style) "
+style = "bold cyan"
+```
 
 ## Scripting and status bars
 
@@ -346,6 +416,12 @@ datetime.date(2026, 3, 21)
   Hafez at random. **The moon** follows its mean motion, within about half a day of the true phases.
 - **Updates**: once a week, when the calendar is refreshed in the background, tir asks GitHub for
   its latest release (`tir config update_check off` stops it). Nothing is installed without `tir update`.
+- **Cities**: the 31 capitals and Gonabad have the coordinates of GeoNames; the other cities, those
+  of [Wikidata](https://www.wikidata.org). A place given by its coordinates gets the computed times
+  in Iran's time.
+- **Calendar files**: `tir events import` keeps single events from today on (with their time, in
+  Iran's time) and yearly ones on their Gregorian day; events that repeat monthly, weekly or daily
+  cannot be repeated by tir, so they are left out and counted.
 
 ## Development
 

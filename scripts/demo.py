@@ -11,6 +11,8 @@ is installed; otherwise Pillow writes the GIF. Nothing here is part of the insta
 from __future__ import annotations
 
 import datetime
+import io
+import os
 import shutil
 import subprocess
 import sys
@@ -22,23 +24,28 @@ from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from screenshots import BACKGROUND, FOREGROUND, ROOT, capture, greeting, segments
+from screenshots import BACKGROUND, FOREGROUND, GHAZAL, ROOT, capture, greeting, segments
 
 # (the command typed, the arguments run, frames to show the output, seconds of a live view);
 # notifications are off, and "live --once" draws one second of the dashboard.
 SCENES: Sequence[tuple[str, Sequence[str], int, int]] = (
     ("tir", ("-q", "-H"), 48, 0),
     ("tir live", ("live", "--once"), 0, 6),
-    ("tir holidays", ("holidays",), 44, 0),
-    ("tir cal bahman --style compact", ("cal", "bahman", "--style", "compact"), 30, 0),
-    ("tir convert 1405/12/29", ("convert", "1405/12/29"), 30, 0),
-    ("tir azan shiraz", ("azan", "shiraz"), 34, 0),
+    ("tir agenda", ("agenda",), 44, 0),
+    ("tir browse 1405/11/22", ("browse", "1405/11/22"), 40, 0),
+    ("tir fal", ("fal",), 50, 0),
+    ("tir azan gonabad --fa", ("azan", "gonabad", "--fa"), 36, 0),
     (
         'tir -f "{date} {weekday_en} | Nowruz in {nowruz} days"',
         ("-f", "{date} {weekday_en} | Nowruz in {nowruz} days"),
         36,
         0,
     ),
+)
+PERSIAN_FONT_FILES = (
+    "C:/Windows/Fonts/tahoma.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    "/System/Library/Fonts/Supplemental/Tahoma.ttf",
 )
 FONT_SIZE = 15
 LINE_HEIGHT = 20
@@ -92,6 +99,12 @@ def _font(bold: bool) -> ImageFont.FreeTypeFont:
 REGULAR = _font(False)
 BOLD = _font(True)
 CELL = REGULAR.getlength("M")
+# The joined forms of Persian letters, drawn one in each cell as terminals do.
+PERSIAN = next((ImageFont.truetype(path, FONT_SIZE + 1) for path in PERSIAN_FONT_FILES if Path(path).exists()), REGULAR)
+
+
+def _is_persian(character: str) -> bool:
+    return "\u0600" <= character <= "\u06ff" or "\ufb50" <= character <= "\ufeff"
 
 
 def _rgb(color: str) -> tuple[int, int, int]:
@@ -157,7 +170,13 @@ class Terminal:
                 text = "".join(
                     " " if character in BOX_ARMS or character in BLOCKS else character for character in piece.text
                 )
-                if text.strip():
+                if any(_is_persian(character) for character in text):
+                    for offset, character in enumerate(text):
+                        if character != " ":
+                            font = PERSIAN if _is_persian(character) else BOLD if piece.bold else REGULAR
+                            left = x + offset * CELL + (CELL - font.getlength(character)) / 2
+                            draw.text((left, y + 1), character, fill=fill, font=font)
+                elif text.strip():
                     draw.text((x, y + 2), text, fill=fill, font=BOLD if piece.bold else REGULAR)
                 for offset, character in enumerate(piece.text):
                     if character in BOX_ARMS:
@@ -187,11 +206,19 @@ def _prompt(text: str) -> str:
 
 
 def frames() -> list[Image.Image]:
+    from unittest import mock
+
+    from tir import fal
+
     now = datetime.datetime.now().replace(microsecond=0)
     outputs: list[list[list[str]]] = []  # for each scene, one screen per second (one for most)
-    for _, arguments, _, seconds in SCENES:
-        moments = [now + datetime.timedelta(seconds=second) for second in range(max(1, seconds))]
-        outputs.append([capture(arguments, moment).rstrip("\n").split("\n") for moment in moments])
+    os.environ["COLUMNS"] = "96"  # the width of tir fal and tir agenda
+    # the first ghazal, not one at random; and tir browse draws one screen, as without a keyboard
+    with mock.patch.object(fal, "fetch", return_value=GHAZAL), mock.patch("sys.stdin", io.StringIO()):
+        for _, arguments, _, seconds in SCENES:
+            moments = [now + datetime.timedelta(seconds=second) for second in range(max(1, seconds))]
+            screens = [capture(arguments, moment, visual=True).rstrip("\n").split("\n") for moment in moments]
+            outputs.append(screens)
     lines = [line for screens in outputs for screen in screens for line in screen]
     widths = [len("".join(segment.text for segment in segments(line))) for line in lines]
     columns = max(max(widths), max(len(command) for command, *_ in SCENES) + 2) + 1
