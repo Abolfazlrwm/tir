@@ -4,9 +4,9 @@
 class Tir < Formula
   desc "Iran's calendar in your terminal: Jalali, Gregorian and Hijri dates, holidays, prayer times"
   homepage "https://abolfazlrwm.github.io/tir/"
-  url "https://github.com/Abolfazlrwm/tir/releases/download/v27.01.02.3/tir.pyz"
-  version "27.01.02.3"
-  sha256 "98be5e4702c2b2fd421575a900f8d7bfd9f31b6efc69c3f678e396da10b328dc"
+  url "https://github.com/Abolfazlrwm/tir/releases/download/v27.01.02.4/tir.pyz"
+  version "27.01.02.4"
+  sha256 "9973924036770f2b4282f33159723cced390e7137c245bff0c0f269584b265ee"
   license "BSD-3-Clause"
 
   depends_on "python@3.13"

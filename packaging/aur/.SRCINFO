@@ -1,6 +1,6 @@
 pkgbase = tir
 	pkgdesc = Iran's calendar in your terminal: Jalali, Gregorian and Hijri dates, holidays, prayer times
-	pkgver = 27.01.02.3
+	pkgver = 27.01.02.4
 	pkgrel = 1
 	url = https://github.com/Abolfazlrwm/tir
 	arch = any
@@ -11,7 +11,7 @@ pkgbase = tir
 	makedepends = python-wheel
 	depends = python
 	optdepends = libnotify: desktop notifications
-	source = https://github.com/Abolfazlrwm/tir/releases/download/v27.01.02.3/tir-27.1.2.3.tar.gz
-	sha256sums = 613574df58949ea3980635ebd8952edc1f54c59da499dadc941323806f2b62d6
+	source = https://github.com/Abolfazlrwm/tir/releases/download/v27.01.02.4/tir-27.1.2.4.tar.gz
+	sha256sums = ab8a4fb4c5a44df2631b0f56890b6409f6ea32ac693e0fa592f907620904c05c
 
 pkgname = tir

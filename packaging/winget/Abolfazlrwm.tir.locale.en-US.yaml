@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.10.0.schema.json
 PackageIdentifier: Abolfazlrwm.tir
-PackageVersion: 27.01.02.3
+PackageVersion: 27.01.02.4
 PackageLocale: en-US
 Publisher: Abolfazl Ranjbaran
 PublisherUrl: https://github.com/Abolfazlrwm
@@ -21,6 +21,6 @@ Tags:
 - shamsi
 - prayer-times
 - cli
-ReleaseNotesUrl: https://github.com/Abolfazlrwm/tir/releases/tag/v27.01.02.3
+ReleaseNotesUrl: https://github.com/Abolfazlrwm/tir/releases/tag/v27.01.02.4
 ManifestType: defaultLocale
 ManifestVersion: 1.10.0
