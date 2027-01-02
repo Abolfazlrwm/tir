@@ -37,6 +37,11 @@ class SnippetTest(unittest.TestCase):
     def test_powershell(self):
         text = "\n".join(shells.snippet("powershell", ON_PATH))
         self.assertIn("[Console]::IsOutputRedirected", text)
+        # Tab completion in interactive sessions even when the output is redirected; not the greeting
+        lines = shells.snippet("powershell", ON_PATH, r"C:\Users\me\AppData\Roaming\tir\completion.ps1")
+        load = next(index for index, line in enumerate(lines) if "completion.ps1" in line)
+        redirected = next(index for index, line in enumerate(lines) if "IsOutputRedirected" in line)
+        self.assertLess(load, redirected)
         self.assertIn("function global:prompt {", text)  # greets with the first prompt
         self.assertIn("if ($tirCommand = Get-Command tir -CommandType Application -ErrorAction Ignore) {", text)
         self.assertIn("[Diagnostics.Process]::Start($tirStart).WaitForExit()", text)

@@ -72,12 +72,22 @@ class CompletionTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
 
     @unittest.skipUnless(shutil.which("fish") and os.name != "nt", "fish is not installed")
-    def test_fish_parses(self):
+    def test_fish_completes(self):
         with tempfile.TemporaryDirectory() as folder:
             script = Path(folder) / "tir.fish"
             script.write_text(completion.script("fish", PARSER), encoding="utf-8")
-            result = subprocess.run(["fish", "--no-execute", str(script)], capture_output=True, text=True, timeout=60)
+            probe = (
+                f"source {script}; complete -C 'tir bro'; echo ---; "
+                "complete -C 'tir config theme '; echo ---; complete -C 'tir config st'"
+            )
+            result = subprocess.run(["fish", "-c", probe], capture_output=True, text=True, timeout=60)
         self.assertEqual(result.returncode, 0, result.stderr)
+        browse, themes, keys = (
+            [line.split("\t")[0] for line in part.strip().splitlines()] for part in result.stdout.split("---")
+        )
+        self.assertEqual(browse, ["browse"])
+        self.assertEqual(sorted(themes), ["default", "dracula", "gruvbox", "mono", "nord"])  # not the keys again
+        self.assertEqual(keys, ["style"])
 
     @unittest.skipUnless(shutil.which("pwsh") or shutil.which("powershell.exe"), "PowerShell is not installed")
     def test_powershell_completes(self):

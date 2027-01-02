@@ -137,35 +137,39 @@ def snippet(shell: str, launch: Launch, completion: str | None = None) -> list[s
                 f"}} else{from_path[0]}",
                 *from_path[1:],
             ]
+        # Tab completion in every interactive session; the greeting only when the output is a terminal.
         load = []
         if completion:
             script = _powershell_quote(completion)
-            load = [f"        if (Test-Path -LiteralPath {script}) {{ . {script} }}"]
+            load = [f"    if (Test-Path -LiteralPath {script}) {{ . {script} }}"]
+        wrapper = [
+            "$global:tirPrompt = $function:prompt",
+            "function global:prompt {",
+            "    $function:global:prompt = $global:tirPrompt",
+            "    Remove-Variable tirPrompt -Scope Global",
+            "    try {",
+            "        $tirStart = $null",
+            *("        " + line for line in choose),
+            "        if ($tirStart) {",
+            "            $tirStart.UseShellExecute = $false",
+            "            [Diagnostics.Process]::Start($tirStart).WaitForExit()",
+            "        }",
+            "    } catch {}",
+            "    & $function:global:prompt",
+            "}",
+        ]
         return [
             BEGIN,
             ABOUT,
             UNDO,
-            "if (-not [Console]::IsOutputRedirected) {",
-            "    $tirArguments = [Environment]::GetCommandLineArgs()",
-            f"    if (($tirArguments -match '^[-/]noe') -or -not ($tirArguments -match {_POWERSHELL_BATCH})) {{",
+            "$tirArguments = [Environment]::GetCommandLineArgs()",
+            f"if (($tirArguments -match '^[-/]noe') -or -not ($tirArguments -match {_POWERSHELL_BATCH})) {{",
             *load,
-            "        $global:tirPrompt = $function:prompt",
-            "        function global:prompt {",
-            "            $function:global:prompt = $global:tirPrompt",
-            "            Remove-Variable tirPrompt -Scope Global",
-            "            try {",
-            "                $tirStart = $null",
-            *("                " + line for line in choose),
-            "                if ($tirStart) {",
-            "                    $tirStart.UseShellExecute = $false",
-            "                    [Diagnostics.Process]::Start($tirStart).WaitForExit()",
-            "                }",
-            "            } catch {}",
-            "            & $function:global:prompt",
-            "        }",
+            "    if (-not [Console]::IsOutputRedirected) {",
+            *("        " + line for line in wrapper),
             "    }",
-            "    Remove-Variable tirArguments",
             "}",
+            "Remove-Variable tirArguments",
             END,
         ]
     if shell == "fish":

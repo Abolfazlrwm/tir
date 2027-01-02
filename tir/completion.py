@@ -136,11 +136,13 @@ def fish(parser: argparse.ArgumentParser) -> str:
         'complete -c tir -n "not __fish_seen_subcommand_from $tir_commands" -a ' + _fish_quote(_words(_options(parser)))
     )
     everything = words(parser)
+    keys = " ".join(setting.key for setting in config.SETTINGS)
     for name in commands.choices:
         if everything.get(name):
-            lines.append(
-                f'complete -c tir -n "__fish_seen_subcommand_from {name}" -a {_fish_quote(_words(everything[name]))}'
-            )
+            condition = f"__fish_seen_subcommand_from {name}"
+            if name in ("config", "settings"):  # the keys, until one is given; then its values
+                condition += f"; and not __fish_seen_subcommand_from {keys}"
+            lines.append(f'complete -c tir -n "{condition}" -a {_fish_quote(_words(everything[name]))}')
     for key, items in setting_values().items():
         condition = f"__fish_seen_subcommand_from config settings; and __fish_seen_subcommand_from {key}"
         lines.append(f'complete -c tir -n "{condition}" -a {_fish_quote(_words(items))}')
