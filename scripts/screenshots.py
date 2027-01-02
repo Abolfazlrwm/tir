@@ -9,6 +9,7 @@ drawn as SVG text on a terminal window. Nothing here is part of the installed pa
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import datetime
 import html
 import io
@@ -19,11 +20,13 @@ import tempfile
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from tir import cli, config, events, greet, jalali, prayer  # noqa: E402
+from tir import cli, config, events, fal, greet, jalali, prayer  # noqa: E402
+from tir.persian import width as cells  # noqa: E402
 from tir.style import THEME, UNICODE_GLYPHS, Painter  # noqa: E402
 
 FONT_SIZE = 14
@@ -32,6 +35,7 @@ LINE_HEIGHT = FONT_SIZE * 1.4
 PADDING = 18
 TITLE_BAR = 34
 FONT_FAMILY = "ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace"
+PERSIAN_FONT_FAMILY = "Vazirmatn, Tahoma, 'Segoe UI', 'Noto Sans Arabic', 'Geeza Pro', sans-serif"
 
 # Tokyo Night
 BACKGROUND = "#1a1b26"
@@ -64,6 +68,24 @@ SCREENS: Sequence[tuple[str, str, Sequence[str]]] = (
     ("azan", "tir azan shiraz", ("azan", "shiraz")),
     ("live", "tir live", ("live", "--once")),
     ("nowruz", "tir nowruz", ("nowruz",)),
+    ("browse", "tir browse 1405/11/22", ("browse", "1405/11/22")),
+    ("fal", "tir fal", ("fal",)),
+    ("themes", "tir themes", ("themes",)),
+)
+
+# tir fal asks ganjoor.net for a ghazal at random; the screenshot shows the first one.
+GHAZAL = fal.Ghazal(
+    "غزل شمارهٔ ۱",
+    [
+        ("الا یا ایها الساقی ادر کاسا و ناولها", "که عشق آسان نمود اول ولی افتاد مشکل\u200cها"),
+        ("به بوی نافه\u200cای کاخر صبا زان طره بگشاید", "ز تاب جعد مشکینش چه خون افتاد در دل\u200cها"),
+        ("مرا در منزل جانان چه امن عیش چون هر دم", "جرس فریاد می\u200cدارد که بربندید محمل\u200cها"),
+        ("به می سجاده رنگین کن گرت پیر مغان گوید", "که سالک بی\u200cخبر نبود ز راه و رسم منزل\u200cها"),
+        ("شب تاریک و بیم موج و گردابی چنین هایل", "کجا دانند حال ما سبکباران ساحل\u200cها"),
+        ("همه کارم ز خود کامی به بدنامی کشید آخر", "نهان کی ماند آن رازی کز او سازند محفل\u200cها"),
+        ("حضوری گر همی\u200cخواهی از او غایب مشو حافظ", "متی ما تلق من تهوی دع الدنیا و اهملها"),
+    ],
+    "https://ganjoor.net/hafez/ghazal/sh1",
 )
 
 _ESCAPE = re.compile(r"\033\[([0-9;]*)m")
@@ -80,39 +102,109 @@ class Segment:
     background: str | None = None
     bold: bool = False
     dim: bool = False
+    underline: bool = False
+
+
+def xterm(number: int) -> str:
+    """One of the 256 colors of xterm ("38;5;N")."""
+    if number < 16:
+        return COLORS[30 + number if number < 8 else 82 + number]
+    if number < 232:
+        levels = (0, 95, 135, 175, 215, 255)
+        number -= 16
+        red, green, blue = levels[number // 36], levels[number // 6 % 6], levels[number % 6]
+        return f"#{red:02x}{green:02x}{blue:02x}"
+    grey = 8 + 10 * (number - 232)
+    return f"#{grey:02x}{grey:02x}{grey:02x}"
+
+
+@dataclass
+class _Style:
+    color: str | None = None
+    background: str | None = None
+    bold: bool = False
+    dim: bool = False
+    underline: bool = False
+    reverse: bool = False
+
+    def segment(self, text: str) -> Segment:
+        color, background = self.color, self.background
+        if self.reverse:
+            color, background = background or BACKGROUND, color or FOREGROUND
+        return Segment(text, color, background, self.bold, self.dim, self.underline)
+
+    def apply(self, codes: list[int]) -> None:
+        index = 0
+        while index < len(codes):
+            code = codes[index]
+            if code in (38, 48) and index + 2 < len(codes) and codes[index + 1] == 5:
+                if code == 38:
+                    self.color = xterm(codes[index + 2])
+                else:
+                    self.background = xterm(codes[index + 2])
+                index += 3
+                continue
+            if code == 0:
+                self.color = self.background = None
+                self.bold = self.dim = self.underline = self.reverse = False
+            elif code == 1:
+                self.bold = True
+            elif code == 2:
+                self.dim = True
+            elif code == 4:
+                self.underline = True
+            elif code == 7:
+                self.reverse = True
+            elif code == 22:
+                self.bold = self.dim = False
+            elif code == 24:
+                self.underline = False
+            elif code == 27:
+                self.reverse = False
+            elif code in COLORS:
+                self.color = COLORS[code]
+            elif code == 39:
+                self.color = None
+            elif 40 <= code <= 47:
+                self.background = COLORS[code - 10]
+            elif code == 49:
+                self.background = None
+            index += 1
 
 
 def segments(line: str) -> list[Segment]:
     """Splits a line with ANSI escape codes into styled pieces of text."""
     result: list[Segment] = []
-    color: str | None = None
-    background: str | None = None
-    bold = dim = False
+    style = _Style()
     position = 0
     for match in _ESCAPE.finditer(line):
         if match.start() > position:
-            result.append(Segment(line[position : match.start()], color, background, bold, dim))
-        for code in [int(part) for part in match.group(1).split(";") if part] or [0]:
-            if code == 0:
-                color, background, bold, dim = None, None, False, False
-            elif code == 1:
-                bold = True
-            elif code == 2:
-                dim = True
-            elif code == 22:
-                bold = dim = False
-            elif code in COLORS:
-                color = COLORS[code]
-            elif code == 39:
-                color = None
-            elif 40 <= code <= 47:
-                background = COLORS[code - 10]
-            elif code == 49:
-                background = None
+            result.append(style.segment(line[position : match.start()]))
+        style.apply([int(part) for part in match.group(1).split(";") if part] or [0])
         position = match.end()
     if position < len(line):
-        result.append(Segment(line[position:], color, background, bold, dim))
+        result.append(style.segment(line[position:]))
     return result
+
+
+def placed(line: str) -> list[tuple[int, Segment]]:
+    """The pieces of a line and their first cells. A line of right-to-left text only, such as a
+    couplet in two columns, is written from the right, as terminals that handle Persian do."""
+    pieces: list[tuple[int, Segment]] = []
+    column = 0
+    for piece in segments(line):
+        pieces.append((column, piece))
+        column += cells(piece.text)
+    written = [piece for _, piece in pieces if piece.text.strip()]
+    if len(written) < 2 or not all(_RIGHT_TO_LEFT.search(piece.text) for piece in written):
+        return pieces
+    mirrored = []
+    for start, piece in pieces:
+        leading = len(piece.text) - len(piece.text.lstrip())
+        trailing = len(piece.text) - len(piece.text.rstrip())
+        text = " " * trailing + piece.text.strip() + " " * leading
+        mirrored.append((column - start - cells(piece.text), dataclasses.replace(piece, text=text)))
+    return sorted(mirrored, key=lambda item: item[0])
 
 
 def capture(arguments: Sequence[str], now: datetime.datetime | None = None) -> str:
@@ -153,8 +245,11 @@ def _text(piece: Segment, x: float, y: float, text: str, anchor: str = "") -> st
         attributes.append('font-weight="bold"')
     if piece.dim:
         attributes.append('opacity="0.62"')
+    if piece.underline:
+        attributes.append('text-decoration="underline"')
     if anchor:
-        attributes.append(f'text-anchor="{anchor}" direction="rtl"')
+        # Persian: the letters are put right to left all the same, a little larger than Latin ones
+        attributes.append(f'text-anchor="{anchor}" font-size="{FONT_SIZE + 2}" font-family="{PERSIAN_FONT_FAMILY}"')
     else:  # each word exactly in its terminal cells, whatever the font
         attributes.append(f'textLength="{len(text) * CHAR_WIDTH:.1f}" lengthAdjust="spacingAndGlyphs"')
     return "<text {}>{}</text>".format(" ".join(attributes), html.escape(text))
@@ -167,7 +262,7 @@ def svg(command: str, output: str) -> str:
         lines = [f"\x1b[32m$\x1b[0m \x1b[1m{command}\x1b[0m", *output.rstrip("\n").split("\n")]
     else:
         lines = [*output.rstrip("\n").split("\n"), "\x1b[32m$\x1b[0m \u2588"]
-    width_chars = max(len(_ESCAPE.sub("", line)) for line in lines)
+    width_chars = max(cells(_ESCAPE.sub("", line)) for line in lines)
     width = int(PADDING * 2 + width_chars * CHAR_WIDTH)
     height = int(TITLE_BAR + PADDING * 2 + len(lines) * LINE_HEIGHT)
     parts = [
@@ -181,19 +276,20 @@ def svg(command: str, output: str) -> str:
     for row, line in enumerate(lines):
         y = TITLE_BAR + PADDING + row * LINE_HEIGHT
         baseline = y + FONT_SIZE + 1
-        column = 0
-        for piece in segments(line):
+        for column, piece in placed(line):
             x = PADDING + column * CHAR_WIDTH
-            length = len(piece.text)
+            length = cells(piece.text)
             if piece.background:
                 width = length * CHAR_WIDTH
                 parts.append(
                     f'<rect x="{x:.1f}" y="{y + 2:.1f}" width="{width:.1f}" height="{LINE_HEIGHT:.1f}" '
                     f'fill="{piece.background}"/>'
                 )
-            if _RIGHT_TO_LEFT.search(piece.text):  # Persian text: one piece, from its right end
-                end = PADDING + (column + len(piece.text.rstrip())) * CHAR_WIDTH
-                parts.append(_text(piece, end, baseline, piece.text.strip(), anchor="end"))
+            if _RIGHT_TO_LEFT.search(piece.text):
+                # Persian text: one piece, as its letters join, in the middle of its cells
+                leading = len(piece.text) - len(piece.text.lstrip())
+                middle = PADDING + (column + leading + cells(piece.text.strip()) / 2) * CHAR_WIDTH
+                parts.append(_text(piece, middle, baseline, piece.text.strip(), anchor="middle"))
             else:
                 for offset, character in enumerate(piece.text):
                     if character in _BLOCKS:
@@ -207,7 +303,6 @@ def svg(command: str, output: str) -> str:
                 for word in _WORD.finditer(text):
                     word_x = PADDING + (column + word.start()) * CHAR_WIDTH
                     parts.append(_text(piece, word_x, baseline, word.group()))
-            column += length
     parts += ["</g>", "</svg>"]
     return "\n".join(parts) + "\n"
 
@@ -215,8 +310,10 @@ def svg(command: str, output: str) -> str:
 def main(folder: str = "docs") -> None:
     target = ROOT / folder
     target.mkdir(parents=True, exist_ok=True)
+    os.environ["COLUMNS"] = "100"  # the width of tir fal
     for name, command, arguments in SCREENS:
-        output = capture(arguments)
+        with mock.patch.object(fal, "fetch", return_value=GHAZAL):
+            output = capture(arguments)
         path = target / f"{name}.svg"
         path.write_text(svg(command, output), encoding="utf-8", newline="\n")
         print("wrote", path)

@@ -99,6 +99,18 @@
           <p><code>--json</code> and <code>--format</code> for status bars and prompts, with Persian names and digits; <code>tir config</code> for settings.</p></article>
         <article class="card"><span class="icon">🚀</span><h3>One-line install</h3>
           <p>For Windows, Linux and macOS. Python 3.10+ only, or the Windows program of each release; tested with real shells on all three.</p></article>
+        <article class="card"><span class="icon">🧭</span><h3>A calendar to walk through</h3>
+          <p><code>tir browse</code>: the arrow keys move a day, a week or a month, with each day's dates, holidays, events, prayer times and moon.</p></article>
+        <article class="card"><span class="icon">📜</span><h3>Fal-e Hafez</h3>
+          <p><code>tir fal</code> opens the Divan at random: a ghazal from ganjoor.net, couplet by couplet, in two columns.</p></article>
+        <article class="card"><span class="icon">✍️</span><h3>Persian that reads right</h3>
+          <p>Holidays, events and poems in Persian script, joined and right to left even where the terminal cannot do it, as in Windows Terminal.</p></article>
+        <article class="card"><span class="icon">🎨</span><h3>Themes</h3>
+          <p>Default, Nord, Dracula, Gruvbox, and Mono without colors: <code>tir themes</code>, then <code>tir config theme nord</code>.</p></article>
+        <article class="card"><span class="icon">⌨️</span><h3>Tab completion</h3>
+          <p>Commands, options, months, cities and settings complete with Tab in PowerShell, bash, zsh and fish, set up by <code>tir setup</code>.</p></article>
+        <article class="card"><span class="icon">🔄</span><h3>Always up to date</h3>
+          <p>The greeting tells when a new version is out; <code>tir update</code> installs it the way tir was installed, Scoop included.</p></article>
       </div>
     </div>
   </section>
@@ -116,6 +128,9 @@
         </figure>
         <figure class="wide"><img src="nowruz.svg" alt="tir nowruz: the moment of Tahvil-e Sal and the countdown" loading="lazy" class="small-shot"><figcaption><code>tir nowruz</code></figcaption></figure>
         <figure class="wide"><img src="holidays.svg" alt="tir holidays: the official holidays of 1405 with a countdown" loading="lazy"><figcaption><code>tir holidays</code></figcaption></figure>
+        <figure><img src="browse.svg" alt="tir browse: a calendar to walk through, with the chosen day and its details" loading="lazy"><figcaption><code>tir browse</code></figcaption></figure>
+        <figure><img src="themes.svg" alt="tir themes: the five color themes" loading="lazy"><figcaption><code>tir themes</code></figcaption></figure>
+        <figure class="wide"><img src="fal.svg" alt="tir fal: a ghazal of Hafez in two columns" loading="lazy" class="small-shot"><figcaption><code>tir fal</code></figcaption></figure>
       </div>
     </div>
   </section>
@@ -139,6 +154,8 @@
           <div class="copy-box"><code>irm https://abolfazlrwm.github.io/tir/install.ps1 | iex</code><button type="button" data-copy="irm https://abolfazlrwm.github.io/tir/install.ps1 | iex">Copy</button></div>
           <p>In PowerShell; no Python needed. Puts tir in <code>%LOCALAPPDATA%\Programs\tir</code> and adds it to your
             <code>PATH</code>. Read it first: <a href="install.ps1">install.ps1</a>.</p>
+          <p>With <a href="https://scoop.sh">Scoop</a>:</p>
+          <div class="copy-box"><code>scoop bucket add tir https://github.com/Abolfazlrwm/tir; scoop install tir; tir setup</code><button type="button" data-copy="scoop bucket add tir https://github.com/Abolfazlrwm/tir; scoop install tir; tir setup">Copy</button></div>
         </div>
         <div data-panel="python" hidden>
           <div class="copy-box"><code>pipx install git+https://github.com/Abolfazlrwm/tir &amp;&amp; tir setup</code><button type="button" data-copy="pipx install git+https://github.com/Abolfazlrwm/tir &amp;&amp; tir setup">Copy</button></div>
@@ -146,7 +163,7 @@
             each <a href="https://github.com/Abolfazlrwm/tir/releases/latest">release</a> also has <code>tir.pyz</code>, a wheel and the Windows program.</p>
         </div>
       </div>
-      <p>To remove it: <code>tir setup --remove</code>, then delete the files.</p>
+      <p>To update it: <code>tir update</code>. To remove it: <code>tir setup --remove</code>, then delete the files.</p>
     </div>
   </section>
 
@@ -165,6 +182,7 @@ tir will greet you in every new terminal:
         <li>A few marked lines that <code>tir setup --remove</code> takes out exactly; files keep their encoding.</li>
         <li>Iftar and Sahar in Ramadan, the Tahvil countdown before Nowruz, Shab-e Yalda and Chaharshanbe Suri.</li>
         <li>One line with <code>tir config greeting short</code>; once a day with <code>tir config greeting_once on</code>.</li>
+        <li>Tab completion comes with it: <code>tir cal ba</code> and Tab gives <code>bahman</code>.</li>
       </ul>
     </div>
   </section>
@@ -188,8 +206,12 @@ tir will greet you in every new terminal:
             <tr><td><code>tir until TARGET</code></td><td>days and working days until a date, <code>nowruz</code>, <code>yalda</code> or an event</td></tr>
             <tr><td><code>tir age BIRTHDAY</code></td><td>an age in the Jalali calendar and the next birthday</td></tr>
             <tr><td><code>tir nowruz [YEAR]</code></td><td>the moment of Tahvil-e Sal and the countdown to it</td></tr>
-            <tr><td><code>tir config [KEY] [VALUE]</code></td><td>settings: <code>city</code>, <code>style</code>, <code>notifications</code>, <code>greeting</code>, <code>reminders</code></td></tr>
+            <tr><td><code>tir config [KEY] [VALUE]</code></td><td>settings: <code>city</code>, <code>style</code>, <code>theme</code>, <code>persian</code>, <code>greeting</code>, <code>reminders</code> and more</td></tr>
             <tr><td><code>tir doctor</code></td><td>what tir sees on this computer</td></tr>
+            <tr><td><code>tir browse [DATE]</code></td><td>a calendar to walk through with the arrow keys (also <code>tir cal -i</code>)</td></tr>
+            <tr><td><code>tir fal</code></td><td>a fal of Hafez: a ghazal at random from ganjoor.net</td></tr>
+            <tr><td><code>tir themes</code></td><td>the color themes; <code>tir config theme NAME</code> chooses one</td></tr>
+            <tr><td><code>tir update</code></td><td>the latest version, installed the way tir was (<code>--check</code> only tells)</td></tr>
           </tbody>
         </table>
       </div>
@@ -230,6 +252,10 @@ Mab'ath
         <li><code dir="ltr">tir azan گناباد</code> اوقات شرعی؛ و <code dir="ltr">tir config city gonabad</code> برای همیشه</li>
         <li><code dir="ltr">tir live</code> داشبورد زنده با ساعت بزرگ</li>
         <li><code dir="ltr">tir holidays --ics holidays.ics</code> تعطیلات برای تقویم گوشی و Google Calendar</li>
+        <li><code dir="ltr">tir fal</code> فال حافظ: یک غزل تصادفی از گنجور</li>
+        <li><code dir="ltr">tir browse</code> تقویم تعاملی با کلیدهای جهت</li>
+        <li><code dir="ltr">tir themes</code> تم‌های رنگی؛ و <code dir="ltr">tir config theme nord</code></li>
+        <li><code dir="ltr">tir update</code> نصب آخرین نسخه</li>
       </ul>
       <p><a href="https://github.com/Abolfazlrwm/tir/blob/main/README.fa.md">راهنمای کامل فارسی در گیت‌هاب</a></p>
     </div>

@@ -28,7 +28,15 @@ powered by [time.ir](https://www.time.ir). It greets you in every new terminal.
   Nowruz and your events; Iftar and Sahar in Ramadan; the countdown to the Tahvil before Nowruz.
   It never waits for the network and takes a few milliseconds of Python.
 - **Today at a glance**: the dates, this month with its official holidays, a year progress bar and
-  countdowns to Nowruz, the next holiday and the next azan. `tir live` is a dashboard with a big clock.
+  countdowns to Nowruz, the next holiday and the next azan. `tir live` is a dashboard with a big clock
+  and the phase of the moon.
+- **A calendar to walk through**: `tir browse` (or `tir cal -i`) moves a day, a week or a month with
+  the arrow keys, and shows each day's three dates, holidays, events, your events, prayer times and moon.
+- **Persian that reads right**: holiday names, events and poems in Persian script, with their letters
+  joined and written right to left even in terminals that cannot do it themselves, such as Windows
+  Terminal; GNOME Terminal, Konsole and the Terminal of macOS get it as it is (`tir config persian`).
+- **Fal-e Hafez**: `tir fal` opens the Divan at random: a ghazal from [ganjoor.net](https://ganjoor.net),
+  couplet by couplet, in two columns.
 - **Your events**: birthdays, anniversaries, rent days and appointments, once, every month or every
   year, on Jalali or Gregorian dates: `tir events add 1370/05/12 "Sara's birthday" --yearly`.
   The greeting and `tir` remind you of them, and `tir events --ics` exports them.
@@ -42,6 +50,11 @@ powered by [time.ir](https://www.time.ir). It greets you in every new terminal.
 - **Any month, any year, any date**: `tir cal bahman`, `tir year`, `tir holidays --ics`,
   `tir convert 1405/12/29`, prayer times of 32 cities with `tir azan shiraz`.
 - **Made for scripts**: `--json` and `--format` for status bars and prompts, with Persian digits.
+- **Themes and Tab completion**: five color themes (`tir themes`: default, nord, dracula, gruvbox and
+  mono), and commands, options, months, cities and settings that complete with Tab in PowerShell,
+  bash, zsh and fish.
+- **Up to date**: the greeting tells when a new version is out, and `tir update` installs it the way
+  tir was installed: pip, pipx, `tir.pyz` or Scoop.
 - **No dependencies**: Python 3.10+, or the Windows program of each release. Typed, linted and
   tested on Linux, macOS and Windows, with real shells.
 
@@ -60,6 +73,13 @@ powered by [time.ir](https://www.time.ir). It greets you in every new terminal.
 </tr>
 <tr><th colspan="2"><code>tir holidays</code></th></tr>
 <tr><td colspan="2"><img src="docs/holidays.svg" alt="the official holidays of 1405 with a countdown" width="100%"></td></tr>
+<tr><th><code>tir browse 1405/11/22</code></th><th><code>tir themes</code></th></tr>
+<tr>
+<td><img src="docs/browse.svg" alt="a calendar to walk through with the arrow keys, with the chosen day and its details" width="100%"></td>
+<td><img src="docs/themes.svg" alt="the five color themes" width="100%"></td>
+</tr>
+<tr><th colspan="2"><code>tir fal</code></th></tr>
+<tr><td colspan="2"><img src="docs/fal.svg" alt="a ghazal of Hafez in two columns, in Persian" width="100%"></td></tr>
 </table>
 
 ## Install
@@ -76,7 +96,15 @@ curl -fsSL https://abolfazlrwm.github.io/tir/install.sh | sh
 irm https://abolfazlrwm.github.io/tir/install.ps1 | iex
 ```
 
-Both install tir for your user only and then run `tir setup`, which shows the greeting in every
+**Windows with [Scoop](https://scoop.sh)**:
+
+```powershell
+scoop bucket add tir https://github.com/Abolfazlrwm/tir
+scoop install tir
+tir setup
+```
+
+The install scripts install tir for your user only and then run `tir setup`, which shows the greeting in every
 new terminal. The first one puts a single file in `~/.local/share/tir` and the `tir` command in
 `~/.local/bin`; the second one puts tir in `%LOCALAPPDATA%\Programs\tir` and adds it to your `PATH`.
 Read them first if you like: [install.sh](site/install.sh), [install.ps1](site/install.ps1).
@@ -93,7 +121,8 @@ tir setup
 Each [release](https://github.com/Abolfazlrwm/tir/releases/latest) has `tir.pyz` (tir in one file,
 for `python tir.pyz`), the Windows program as a zip and as one `.exe`, and a wheel.
 
-To remove tir: `tir setup --remove`, then delete the files above (`pipx uninstall tir` for pipx).
+To update tir: `tir update` (`scoop update tir` with Scoop). To remove it: `tir setup --remove`,
+then delete the files above (`pipx uninstall tir` for pipx, `scoop uninstall tir` for Scoop).
 
 ## A greeting in every terminal
 
@@ -116,6 +145,9 @@ tir will greet you in every new terminal:
 
 - Name shells to choose them: `tir setup zsh fish`. `tir setup --status` shows where tir greets,
   and `tir setup --print bash` prints the lines to add by hand.
+- `tir setup` installs the Tab completion of each shell too: `tir cal ba<Tab>` gives `bahman`,
+  `tir config theme <Tab>` the themes. In zsh it needs the completion system (`compinit`), which
+  oh-my-zsh, Prezto and most setups load. `tir completion bash` prints the script by itself.
 - The lines run `tir greet` only in interactive shells whose output is a terminal, so scripts,
   `ssh host command`, `scp` and `rsync` are not affected. Files keep their encoding and line endings.
 - In PowerShell the greeting comes with the first prompt, once the profiles have loaded, so
@@ -135,7 +167,8 @@ tir will greet you in every new terminal:
 | `tir` | today: the dates, this month, the year progress, the next holiday and azan, your events |
 | `tir greet [CITY]` | two short lines for a new terminal (`-1` for one line) |
 | `tir setup [SHELL...]` | the greeting in every new terminal (`--remove`, `--status`, `--print`) |
-| `tir cal [MONTH] [YEAR]` | a month: `tir cal 11`, `tir cal bahman`, `tir cal 1 1406` (`-e` lists its events) |
+| `tir cal [MONTH] [YEAR]` | a month: `tir cal 11`, `tir cal bahman`, `tir cal 1 1406` (`-e` lists its events, `-i` to walk through) |
+| `tir browse [DATE]` | a calendar to walk through: arrows, PgUp and PgDn, T for today, Q to quit |
 | `tir year [YEAR]` | the twelve months of a year |
 | `tir holidays [YEAR]` | the official holidays, with a countdown (`--fa` Persian titles, `--ics FILE` a calendar file) |
 | `tir convert DATE` | a date in the three calendars: `1405/10/10`, `2026-12-31`, `today`, `tomorrow`, `+N` |
@@ -147,6 +180,10 @@ tir will greet you in every new terminal:
 | `tir nowruz [YEAR]` | the moment of Tahvil-e Sal, in Tehran time and UTC, and the countdown to it |
 | `tir config [KEY] [VALUE]` | the settings (`--unset`, `--path`) |
 | `tir doctor` | what tir sees: its files, settings, shells and whether time.ir answers |
+| `tir fal` | a fal of Hafez: a ghazal at random from ganjoor.net (needs the internet) |
+| `tir themes` | the color themes; choose one with `tir config theme NAME` |
+| `tir completion SHELL` | the Tab completion of `powershell`, `bash`, `zsh` or `fish` (`tir setup` installs it) |
+| `tir update` | installs the latest version, the way tir was installed (`--check` only tells) |
 
 Options of `tir` itself; the original `tir` had most of them, and they work the same way:
 
@@ -214,12 +251,16 @@ The 31st of a month falls on its last day, and 30 Esfand on 29 Esfand in common 
 | `greeting` | `full` | two lines (`full`) or one (`short`) in a new terminal |
 | `greeting_once` | `off` | greet in the first terminal of the day only |
 | `reminders` | `7` | how many days ahead your events are shown (0-60) |
+| `theme` | `default` | the colors: `default`, `nord`, `dracula`, `gruvbox` or `mono` (see `tir themes`) |
+| `persian` | `auto` | Persian text: `visual` (tir joins the letters and writes them right to left), `logical` (the terminal does it) or `auto` |
+| `update_check` | `on` | look for a new version once a week, when the calendar is refreshed in the background |
 
 The file is `%APPDATA%\tir\config.ini` on Windows and `~/.config/tir/config.ini` elsewhere.
 
 | Environment variable | Effect |
 | --- | --- |
 | `TIR_CITY` | a city that comes before the `city` setting |
+| `TIR_PERSIAN` | `visual` or `logical`, before the `persian` setting |
 | `TIR_CACHE_DIR`, `TIR_CONFIG_DIR` | other folders for the cache and for the settings and events |
 | `NO_COLOR`, `FORCE_COLOR` | no colors, or colors even when the output is not a terminal |
 
@@ -294,8 +335,17 @@ datetime.date(2026, 3, 21)
   the rest of tir; they are worked out again when the day, the settings, the events or the cache change.
 - **Notifications** use `notify-send` on Linux and BSD (`sudo apt install libnotify-bin`),
   `osascript` on macOS and Windows PowerShell toasts on Windows 10 and 11.
-- **Persian text** (`-e`, `--fa`) needs a terminal that handles right-to-left text, such as
-  GNOME Terminal or Konsole; everything else is written in Latin letters and works everywhere.
+- **Persian text** (holidays and events, `-e`, `--fa`, `tir fal`) is written in one of two ways.
+  Terminals that handle right-to-left text themselves (GNOME Terminal and the other VTE terminals,
+  Konsole, the Terminal of macOS) get it as it is. In the others, such as Windows Terminal, tir
+  joins the letters itself with the presentation forms of Unicode and writes each line right to
+  left, with numbers and Latin words left to right, and without the short vowels, which these
+  terminals cannot place. `tir config persian` overrides the choice. Everything else is in Latin
+  letters and works everywhere.
+- **The fal** comes from the API of [ganjoor.net](https://ganjoor.net), which picks a ghazal of
+  Hafez at random. **The moon** follows its mean motion, within about half a day of the true phases.
+- **Updates**: once a week, when the calendar is refreshed in the background, tir asks GitHub for
+  its latest release (`tir config update_check off` stops it). Nothing is installed without `tir update`.
 
 ## Development
 
@@ -310,8 +360,9 @@ python scripts/build_pyz.py dist/tir.pyz           # tir in one file
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Releases are built by GitHub Actions when a `v*` tag is
-pushed, and the [website](https://abolfazlrwm.github.io/tir/) (`site/`, with the install scripts)
-is published to GitHub Pages on every change.
+pushed, which also updates the Scoop manifest (`bucket/tir.json`), and the
+[website](https://abolfazlrwm.github.io/tir/) (`site/`, with the install scripts) is published to
+GitHub Pages on every change.
 
 ## Credits and license
 
